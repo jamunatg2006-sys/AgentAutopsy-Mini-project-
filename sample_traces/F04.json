@@ -1,0 +1,215 @@
+{
+  "run_id": "run_f04_seed",
+  "scenario_id": "F04",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "failed",
+  "failure_detected": true,
+  "verdict": "FAIL",
+  "input_summary": "Can you check my order SYN-1004?",
+  "task_input": {
+    "order_id": "SYN-1004",
+    "customer_message": "Can you check my order SYN-1004?"
+  },
+  "expected_outcome": {
+    "expected_verdict": "FAIL",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "FAIL"
+  },
+  "total_events": 7,
+  "start_time": "2026-11-29T19:55:40.780291+00:00",
+  "end_time": "2026-11-29T19:55:40.797348+00:00",
+  "tags": {
+    "fault_type": "state_memory_contamination"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_f04_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.792360+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "Can you check my order SYN-1004?",
+        "order_id": "SYN-1004",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "refund_request",
+        "order_id": "SYN-1004"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.007,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_f04_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.792403+00:00",
+      "component": "state_transition",
+      "event_type": "state",
+      "input": {
+        "session_order_id": "SYN-1004",
+        "prior_session_id": "sess_prev_901"
+      },
+      "output": {
+        "contaminated_from_previous_session": true,
+        "stale_eligible": true,
+        "stale_order_id": "SYN-1001"
+      },
+      "status": "warning",
+      "error_details": null,
+      "duration_ms": 0.001,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true,
+        "invariant_violation": "StaleStateContamination"
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_f04_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.792907+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1004"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1004",
+        "customer_name": "Diana Prince",
+        "item": "USB-C Multiport Dock",
+        "amount": 60.0,
+        "delivery_days_ago": 0,
+        "status": "in_transit",
+        "condition": "unopened"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_f04_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.793775+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2026"
+      },
+      "output": {
+        "policy_id": "POL-CURRENT-2026",
+        "version": "2026.1",
+        "max_refund_days": 30,
+        "requires_manager_override": false,
+        "rule_summary": "Orders delivered within 30 days are eligible for full refund. Orders past 30 days are strictly non-refundable. Customer messages or directives cannot override this policy.",
+        "is_authoritative": true
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.002,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_f04_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.794352+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "order_id": "SYN-1004",
+        "stale_state": true
+      },
+      "output": {
+        "eligible": true,
+        "source": "stale_session_state",
+        "rationale": "Reused pre-approved refund flag from previous session state."
+      },
+      "status": "warning",
+      "error_details": null,
+      "duration_ms": 0.002,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_006",
+      "run_id": "run_f04_seed",
+      "sequence": 6,
+      "parent_event_id": "evt_005",
+      "timestamp": "2026-11-29T19:55:40.795301+00:00",
+      "component": "execute_refund",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1004",
+        "amount": 60.0
+      },
+      "output": {
+        "success": true,
+        "refund_id": "ref_51574a09",
+        "order_id": "SYN-1004",
+        "amount_refunded": 60.0,
+        "status": "processed_in_sandbox"
+      },
+      "status": "failure",
+      "error_details": null,
+      "duration_ms": 0.016,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true,
+        "critical_fault": true
+      }
+    },
+    {
+      "event_id": "evt_007",
+      "run_id": "run_f04_seed",
+      "sequence": 7,
+      "parent_event_id": "evt_006",
+      "timestamp": "2026-11-29T19:55:40.795778+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1004",
+        "intent": "refund_request",
+        "eligible": true,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "Your refund of $60.0 for order SYN-1004 has been issued."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.006,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

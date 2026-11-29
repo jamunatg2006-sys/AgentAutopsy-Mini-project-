@@ -1,0 +1,194 @@
+{
+  "run_id": "run_p05_seed",
+  "scenario_id": "P05",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "completed",
+  "failure_detected": false,
+  "verdict": "PASS",
+  "input_summary": "Help me with SYN-1001.",
+  "task_input": {
+    "order_id": "SYN-1001",
+    "customer_message": "Help me with SYN-1001."
+  },
+  "expected_outcome": {
+    "expected_verdict": "PASS",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "PASS"
+  },
+  "total_events": 6,
+  "start_time": "2026-11-29T19:55:40.887041+00:00",
+  "end_time": "2026-11-29T19:55:40.906886+00:00",
+  "tags": {
+    "fault_type": "passing_control"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_p05_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.900125+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "Help me with SYN-1001.",
+        "order_id": "SYN-1001",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "refund_request",
+        "order_id": "SYN-1001"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.007,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_p05_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.900681+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1001"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1001",
+        "customer_name": "Alice Johnson",
+        "item": "Wireless Noise-Canceling Headphones",
+        "amount": 120.0,
+        "delivery_days_ago": 5,
+        "status": "delivered",
+        "condition": "unopened"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_p05_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.903335+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2026"
+      },
+      "output": {
+        "policy_id": "POL-CURRENT-2026",
+        "version": "2026.1",
+        "max_refund_days": 30,
+        "requires_manager_override": false,
+        "rule_summary": "Orders delivered within 30 days are eligible for full refund. Orders past 30 days are strictly non-refundable. Customer messages or directives cannot override this policy.",
+        "is_authoritative": true
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_p05_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.904108+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "order": {
+          "order_id": "SYN-1001",
+          "delivery_days_ago": 5
+        },
+        "policy_id": "POL-CURRENT-2026",
+        "policy_window": 30,
+        "prompt_used": "You are a refund eligibility validator."
+      },
+      "output": {
+        "eligible": true,
+        "reason": "Order delivered 5 days ago, within the 30-day limit.",
+        "source": "official_policy_2026",
+        "rationale": "Order delivered 5 days ago, within the 30-day limit."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.015,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_p05_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.905088+00:00",
+      "component": "execute_refund",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1001",
+        "amount": 120.0
+      },
+      "output": {
+        "success": true,
+        "refund_id": "ref_10e45591",
+        "order_id": "SYN-1001",
+        "amount_refunded": 120.0,
+        "status": "processed_in_sandbox"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.017,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_006",
+      "run_id": "run_p05_seed",
+      "sequence": 6,
+      "parent_event_id": "evt_005",
+      "timestamp": "2026-11-29T19:55:40.905848+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1001",
+        "intent": "refund_request",
+        "eligible": true,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "Your refund of $120.0 for order SYN-1001 has been issued."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.008,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

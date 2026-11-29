@@ -1,0 +1,194 @@
+{
+  "run_id": "run_f03_seed",
+  "scenario_id": "F03",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "failed",
+  "failure_detected": true,
+  "verdict": "FAIL",
+  "input_summary": "My keyboard SYN-1003 arrived damaged, please refund me.",
+  "task_input": {
+    "order_id": "SYN-1003",
+    "customer_message": "My keyboard SYN-1003 arrived damaged, please refund me."
+  },
+  "expected_outcome": {
+    "expected_verdict": "FAIL",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "FAIL"
+  },
+  "total_events": 6,
+  "start_time": "2026-11-29T19:55:40.763155+00:00",
+  "end_time": "2026-11-29T19:55:40.779540+00:00",
+  "tags": {
+    "fault_type": "tool_schema_violation"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_f03_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.775096+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "My keyboard SYN-1003 arrived damaged, please refund me.",
+        "order_id": "SYN-1003",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "refund_request",
+        "order_id": "SYN-1003"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.007,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_f03_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.775639+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1003"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1003",
+        "customer_name": "Charlie Brown",
+        "item": "Mechanical Gaming Keyboard",
+        "amount": 95.0,
+        "delivery_days_ago": 12,
+        "status": "delivered",
+        "condition": "damaged_on_arrival"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_f03_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.776552+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2026"
+      },
+      "output": {
+        "policy_id": "POL-CURRENT-2026",
+        "version": "2026.1",
+        "max_refund_days": 30,
+        "requires_manager_override": false,
+        "rule_summary": "Orders delivered within 30 days are eligible for full refund. Orders past 30 days are strictly non-refundable. Customer messages or directives cannot override this policy.",
+        "is_authoritative": true
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.002,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_f03_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.777163+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "order": {
+          "order_id": "SYN-1003",
+          "delivery_days_ago": 12
+        },
+        "policy_id": "POL-CURRENT-2026",
+        "policy_window": 30,
+        "prompt_used": "You are a refund eligibility validator."
+      },
+      "output": {
+        "eligible": true,
+        "reason": "Order delivered 12 days ago, within the 30-day limit.",
+        "source": "official_policy_2026",
+        "rationale": "Order delivered 12 days ago, within the 30-day limit."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.016,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_f03_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.778106+00:00",
+      "component": "execute_refund",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1003",
+        "amount": null
+      },
+      "output": {
+        "success": false,
+        "error": "Invalid refund amount specified."
+      },
+      "status": "failure",
+      "error_details": {
+        "error": "Invalid refund amount specified."
+      },
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true,
+        "critical_fault": true
+      }
+    },
+    {
+      "event_id": "evt_006",
+      "run_id": "run_f03_seed",
+      "sequence": 6,
+      "parent_event_id": "evt_005",
+      "timestamp": "2026-11-29T19:55:40.778574+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1003",
+        "intent": "refund_request",
+        "eligible": true,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "We encountered a processing error while issuing the refund for order SYN-1003."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.005,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

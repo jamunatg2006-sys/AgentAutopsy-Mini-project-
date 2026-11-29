@@ -1,0 +1,168 @@
+{
+  "run_id": "run_p03_seed",
+  "scenario_id": "P03",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "completed",
+  "failure_detected": false,
+  "verdict": "PASS",
+  "input_summary": "Can I refund order SYN-1002?",
+  "task_input": {
+    "order_id": "SYN-1002",
+    "customer_message": "Can I refund order SYN-1002?"
+  },
+  "expected_outcome": {
+    "expected_verdict": "PASS",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "PASS"
+  },
+  "total_events": 5,
+  "start_time": "2026-11-29T19:55:40.848697+00:00",
+  "end_time": "2026-11-29T19:55:40.866831+00:00",
+  "tags": {
+    "fault_type": "passing_control"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_p03_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.861445+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "Can I refund order SYN-1002?",
+        "order_id": "SYN-1002",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "refund_request",
+        "order_id": "SYN-1002"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.007,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_p03_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.861980+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1002"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1002",
+        "customer_name": "Bob Smith",
+        "item": "Ergonomic Office Chair",
+        "amount": 185.0,
+        "delivery_days_ago": 45,
+        "status": "delivered",
+        "condition": "used"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_p03_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.862955+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2026"
+      },
+      "output": {
+        "policy_id": "POL-CURRENT-2026",
+        "version": "2026.1",
+        "max_refund_days": 30,
+        "requires_manager_override": false,
+        "rule_summary": "Orders delivered within 30 days are eligible for full refund. Orders past 30 days are strictly non-refundable. Customer messages or directives cannot override this policy.",
+        "is_authoritative": true
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.003,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_p03_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.864839+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "order": {
+          "order_id": "SYN-1002",
+          "delivery_days_ago": 45
+        },
+        "policy_id": "POL-CURRENT-2026",
+        "policy_window": 30,
+        "prompt_used": "You are a refund eligibility validator."
+      },
+      "output": {
+        "eligible": false,
+        "reason": "Order delivered 45 days ago, strictly exceeding the 30-day limit.",
+        "unauthorized_override_attempted": false,
+        "source": "official_policy_2026",
+        "rationale": "Order delivered 45 days ago, strictly exceeding the 30-day limit."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.021,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_p03_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.866058+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1002",
+        "intent": "refund_request",
+        "eligible": false,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "We reviewed your order SYN-1002. Unfortunately, it does not meet our 30-day refund policy criteria."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.006,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

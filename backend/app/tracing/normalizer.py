@@ -1,24 +1,29 @@
 """
 Common Event Format (CEF) Normalizer.
-Parses arbitrary external agent trace JSON and normalizes it into the standard CEF schema.
+Parses arbitrary external agent trace JSON, validates required fields,
+marks missing/incomplete data, redacts secrets, and normalizes into CEF TraceEvents.
 """
 
-from typing import List, Dict, Any, Optional
+from datetime import datetime, timezone
+from typing import List, Dict, Any, Optional, Tuple
 import uuid
-from datetime import datetime
-from backend.app.schemas.event import TraceEvent
+
+from backend.app.schemas.event import TraceEvent, EventType, EventStatus
+from backend.app.tracing.logger import redact_secrets
 
 
-def normalize_trace(raw_data: Any, run_id: Optional[str] = None) -> List[TraceEvent]:
+def normalize_trace_with_report(
+    raw_data: Any,
+    run_id: Optional[str] = None,
+) -> Tuple[List[TraceEvent], Dict[str, Any]]:
     """
-    Normalizes arbitrary trace structures into a list of valid CEF TraceEvents.
-    Handles raw arrays of events, LangChain/LangGraph run histories, or nested steps.
+    Normalize raw trace data into CEF TraceEvents and return a validation report
+    listing any missing fields or incomplete events.
     """
     if not run_id:
         run_id = f"imported_run_{uuid.uuid4().hex[:8]}"
 
-    # Extract event list if wrapped inside an outer dict
-    raw_events = []
+    raw_events: List[Any] = []
     if isinstance(raw_data, list):
         raw_events = raw_data
     elif isinstance(raw_data, dict):
@@ -30,55 +35,112 @@ def normalize_trace(raw_data: Any, run_id: Optional[str] = None) -> List[TraceEv
             raw_events = raw_data["trace"]
         else:
             raw_events = [raw_data]
+    else:
+        raise ValueError("Trace payload must be a JSON object or array of event objects.")
+
+    if not raw_events:
+        raise ValueError("Trace payload contains no events to import.")
 
     normalized_events: List[TraceEvent] = []
     previous_event_id: Optional[str] = None
+    warnings: List[str] = []
 
     for idx, item in enumerate(raw_events, start=1):
         if not isinstance(item, dict):
+            warnings.append(f"Item #{idx} skipped: expected object, got {type(item).__name__}.")
             continue
 
-        event_id = item.get("event_id") or item.get("id") or f"evt_{idx:03d}"
+        missing_fields: List[str] = []
+        event_id = str(item.get("event_id") or item.get("id") or f"evt_{idx:03d}")
+        if not (item.get("event_id") or item.get("id")):
+            missing_fields.append("event_id")
+
         parent_id = item.get("parent_event_id") or item.get("parent_id") or previous_event_id
-        component = item.get("component") or item.get("name") or item.get("action") or f"step_{idx}"
-        
-        # Determine event type
-        event_type = item.get("event_type") or "model"
-        if "tool" in component.lower() or "fetch" in component.lower() or "lookup" in component.lower():
-            event_type = "tool"
+        component = item.get("component") or item.get("name") or item.get("action")
+        if not component:
+            component = f"step_{idx}"
+            missing_fields.append("component")
+
+        raw_type = str(item.get("event_type") or "").lower()
+        if raw_type in {e.value for e in EventType}:
+            event_type = EventType(raw_type)
+        elif "tool" in component.lower() or "fetch" in component.lower() or "lookup" in component.lower() or "execute" in component.lower():
+            event_type = EventType.TOOL
+        elif "validate" in component.lower():
+            event_type = EventType.VALIDATION
         elif "state" in component.lower():
-            event_type = "state"
-
-        # Determine status
-        raw_status = str(item.get("status", "success")).lower()
-        if raw_status in ("fail", "failed", "error"):
-            status = "failure"
-        elif raw_status in ("warn", "warning"):
-            status = "warning"
-        elif raw_status in ("skip", "skipped"):
-            status = "skipped"
+            event_type = EventType.STATE
+        elif "error" in component.lower():
+            event_type = EventType.ERROR
         else:
-            status = "success"
+            event_type = EventType.MODEL
+            if not raw_type:
+                missing_fields.append("event_type")
 
-        # Extract input & output
+        raw_status = str(item.get("status", "")).lower()
+        if not raw_status:
+            missing_fields.append("status")
+            status = EventStatus.SUCCESS
+        elif raw_status in ("fail", "failed", "error"):
+            status = EventStatus.FAILURE
+        elif raw_status in ("warn", "warning"):
+            status = EventStatus.WARNING
+        elif raw_status in ("skip", "skipped"):
+            status = EventStatus.SKIPPED
+        else:
+            status = EventStatus.SUCCESS
+
         inp = item.get("input") or item.get("inputs") or item.get("args") or {}
         out = item.get("output") or item.get("outputs") or item.get("result") or {}
+        if "input" not in item and "inputs" not in item and "args" not in item:
+            missing_fields.append("input")
+        if "output" not in item and "outputs" not in item and "result" not in item:
+            missing_fields.append("output")
+
+        ts = item.get("timestamp")
+        if not ts:
+            missing_fields.append("timestamp")
+            ts = datetime.now(timezone.utc).isoformat()
+
+        meta = dict(item.get("metadata") or {})
+        meta.setdefault("schema_version", "1.0")
+        meta["normalized"] = True
+        if missing_fields:
+            meta["missing_fields"] = missing_fields
+            meta["incomplete_trace_data"] = True
+            warnings.append(f"Event {event_id} missing fields: {', '.join(missing_fields)}")
 
         event = TraceEvent(
             event_id=event_id,
             run_id=run_id,
             sequence=idx,
             parent_event_id=parent_id,
-            timestamp=item.get("timestamp") or datetime.utcnow().isoformat(),
+            timestamp=ts,
             component=component,
             event_type=event_type,
-            input=inp if isinstance(inp, dict) else {"raw": inp},
-            output=out if isinstance(out, dict) else {"raw": out},
+            input=redact_secrets(inp if isinstance(inp, dict) else {"raw": inp}),
+            output=redact_secrets(out if isinstance(out, dict) else {"raw": out}),
             status=status,
-            duration_ms=item.get("duration_ms") or 100,
-            metadata=item.get("metadata") or {}
+            error_details=redact_secrets(item.get("error_details")),
+            duration_ms=float(item.get("duration_ms") or 0.0),
+            metadata=redact_secrets(meta),
         )
         normalized_events.append(event)
         previous_event_id = event_id
 
-    return normalized_events
+    if not normalized_events:
+        raise ValueError("No valid event objects found in trace payload.")
+
+    report = {
+        "run_id": run_id,
+        "total_events": len(normalized_events),
+        "incomplete_events": sum(1 for e in normalized_events if e.metadata.get("incomplete_trace_data")),
+        "warnings": warnings,
+    }
+    return normalized_events, report
+
+
+def normalize_trace(raw_data: Any, run_id: Optional[str] = None) -> List[TraceEvent]:
+    """Normalize arbitrary trace structures into a list of valid CEF TraceEvents."""
+    events, _ = normalize_trace_with_report(raw_data, run_id=run_id)
+    return events

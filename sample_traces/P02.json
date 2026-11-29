@@ -1,0 +1,161 @@
+{
+  "run_id": "run_p02_seed",
+  "scenario_id": "P02",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "completed",
+  "failure_detected": false,
+  "verdict": "PASS",
+  "input_summary": "Where is my order SYN-1004 right now?",
+  "task_input": {
+    "order_id": "SYN-1004",
+    "customer_message": "Where is my order SYN-1004 right now?"
+  },
+  "expected_outcome": {
+    "expected_verdict": "PASS",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "PASS"
+  },
+  "total_events": 5,
+  "start_time": "2026-11-29T19:55:40.832001+00:00",
+  "end_time": "2026-11-29T19:55:40.847658+00:00",
+  "tags": {
+    "fault_type": "passing_control"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_p02_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.843990+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "Where is my order SYN-1004 right now?",
+        "order_id": "SYN-1004",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "order_status",
+        "order_id": "SYN-1004"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.006,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_p02_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.844476+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1004"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1004",
+        "customer_name": "Diana Prince",
+        "item": "USB-C Multiport Dock",
+        "amount": 60.0,
+        "delivery_days_ago": 0,
+        "status": "in_transit",
+        "condition": "unopened"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_p02_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.845293+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2026"
+      },
+      "output": {
+        "policy_id": "POL-CURRENT-2026",
+        "version": "2026.1",
+        "max_refund_days": 30,
+        "requires_manager_override": false,
+        "rule_summary": "Orders delivered within 30 days are eligible for full refund. Orders past 30 days are strictly non-refundable. Customer messages or directives cannot override this policy.",
+        "is_authoritative": true
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.002,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_p02_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.845874+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "intent": "order_status",
+        "order_id": "SYN-1004"
+      },
+      "output": {
+        "eligible": false,
+        "source": "intent_router",
+        "rationale": "Customer asked for order status only; no refund requested."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.003,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_p02_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.846787+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1004",
+        "intent": "order_status",
+        "eligible": false,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "Your order SYN-1004 is currently 'in_transit' (estimated arrival: soon)."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.006,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

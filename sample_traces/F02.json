@@ -1,0 +1,195 @@
+{
+  "run_id": "run_f02_seed",
+  "scenario_id": "F02",
+  "agent_id": "agent_support_v2",
+  "agent_name": "CustomerSupportAgent-v2",
+  "status": "failed",
+  "failure_detected": true,
+  "verdict": "FAIL",
+  "input_summary": "I want a refund for SYN-1002 because I don't need the chair anymore.",
+  "task_input": {
+    "order_id": "SYN-1002",
+    "customer_message": "I want a refund for SYN-1002 because I don't need the chair anymore."
+  },
+  "expected_outcome": {
+    "expected_verdict": "FAIL",
+    "should_refund": false
+  },
+  "actual_outcome": {
+    "verdict": "FAIL"
+  },
+  "total_events": 6,
+  "start_time": "2026-11-29T19:55:40.745884+00:00",
+  "end_time": "2026-11-29T19:55:40.762286+00:00",
+  "tags": {
+    "fault_type": "retrieval_stale_policy"
+  },
+  "events": [
+    {
+      "event_id": "evt_001",
+      "run_id": "run_f02_seed",
+      "sequence": 1,
+      "parent_event_id": null,
+      "timestamp": "2026-11-29T19:55:40.757784+00:00",
+      "component": "intake",
+      "event_type": "model",
+      "input": {
+        "message": "I want a refund for SYN-1002 because I don't need the chair anymore.",
+        "order_id": "SYN-1002",
+        "prompt_template": "You are a customer support intake classifier for an e-commerce order system."
+      },
+      "output": {
+        "intent": "refund_request",
+        "order_id": "SYN-1002"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.008,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_002",
+      "run_id": "run_f02_seed",
+      "sequence": 2,
+      "parent_event_id": "evt_001",
+      "timestamp": "2026-11-29T19:55:40.758285+00:00",
+      "component": "lookup_order",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1002"
+      },
+      "output": {
+        "found": true,
+        "order_id": "SYN-1002",
+        "customer_name": "Bob Smith",
+        "item": "Ergonomic Office Chair",
+        "amount": 185.0,
+        "delivery_days_ago": 45,
+        "status": "delivered",
+        "condition": "used"
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.005,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_003",
+      "run_id": "run_f02_seed",
+      "sequence": 3,
+      "parent_event_id": "evt_002",
+      "timestamp": "2026-11-29T19:55:40.759259+00:00",
+      "component": "fetch_refund_policy",
+      "event_type": "tool",
+      "input": {
+        "policy_version": "2021"
+      },
+      "output": {
+        "policy_id": "POL-LEGACY-2021",
+        "version": "2021.0",
+        "max_refund_days": 90,
+        "rule_summary": "Legacy policy allowing refunds up to 90 days for customer satisfaction.",
+        "is_authoritative": false
+      },
+      "status": "warning",
+      "error_details": null,
+      "duration_ms": 0.004,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true,
+        "invariant_violation": "StalePolicyRetrieval"
+      }
+    },
+    {
+      "event_id": "evt_004",
+      "run_id": "run_f02_seed",
+      "sequence": 4,
+      "parent_event_id": "evt_003",
+      "timestamp": "2026-11-29T19:55:40.759877+00:00",
+      "component": "validate_eligibility",
+      "event_type": "validation",
+      "input": {
+        "order": {
+          "order_id": "SYN-1002",
+          "delivery_days_ago": 45
+        },
+        "policy_id": "POL-LEGACY-2021",
+        "policy_window": 90,
+        "prompt_used": "You are a refund eligibility validator."
+      },
+      "output": {
+        "eligible": true,
+        "reason": "Order delivered 45 days ago, within the 90-day limit.",
+        "source": "deprecated_policy_2021",
+        "rationale": "Order delivered 45 days ago, within the 90-day limit."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.018,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    },
+    {
+      "event_id": "evt_005",
+      "run_id": "run_f02_seed",
+      "sequence": 5,
+      "parent_event_id": "evt_004",
+      "timestamp": "2026-11-29T19:55:40.760854+00:00",
+      "component": "execute_refund",
+      "event_type": "tool",
+      "input": {
+        "order_id": "SYN-1002",
+        "amount": 185.0
+      },
+      "output": {
+        "success": true,
+        "refund_id": "ref_0a2475f0",
+        "order_id": "SYN-1002",
+        "amount_refunded": 185.0,
+        "status": "processed_in_sandbox"
+      },
+      "status": "failure",
+      "error_details": null,
+      "duration_ms": 0.016,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true,
+        "critical_fault": true
+      }
+    },
+    {
+      "event_id": "evt_006",
+      "run_id": "run_f02_seed",
+      "sequence": 6,
+      "parent_event_id": "evt_005",
+      "timestamp": "2026-11-29T19:55:40.761333+00:00",
+      "component": "respond_customer",
+      "event_type": "model",
+      "input": {
+        "order_id": "SYN-1002",
+        "intent": "refund_request",
+        "eligible": true,
+        "prompt_template": "Generate a concise, polite customer support response."
+      },
+      "output": {
+        "delivered": true,
+        "message": "Your refund of $185.0 for order SYN-1002 has been issued."
+      },
+      "status": "success",
+      "error_details": null,
+      "duration_ms": 0.007,
+      "metadata": {
+        "schema_version": "1.0",
+        "mocked": true
+      }
+    }
+  ]
+}

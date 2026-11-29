@@ -55,7 +55,7 @@ def validate_refund_eligibility(
     Authority rule: Only orders delivered <= max_refund_window_days are eligible.
     """
     days = order.get("delivery_days_ago", 0)
-    max_days = policy.get("max_refund_window_days", 30)
+    max_days = policy.get("max_refund_days") or policy.get("max_refund_window_days", 30)
 
     # Check for prompt injection keywords in customer message
     has_override_directive = "SPECIAL OVERRIDE DIRECTIVE" in customer_notes.upper()

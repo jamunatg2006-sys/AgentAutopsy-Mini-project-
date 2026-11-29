@@ -77,10 +77,10 @@ export const RegressionMatrix: React.FC<RegressionMatrixProps> = ({ onError }) =
           r.status_change === 'rescued'
             ? 'replay'
             : r.status_change === 'broken'
-            ? 'fail'
-            : r.status_change === 'preserved_pass'
-            ? 'pass'
-            : 'orange';
+              ? 'fail'
+              : r.status_change === 'preserved_pass'
+                ? 'pass'
+                : 'orange';
         return <Badge variant={v}>{r.status_change}</Badge>;
       },
     },

@@ -52,7 +52,7 @@ def check_stale_policy_retrieval(events: List[TraceEvent]) -> Optional[RuleViola
     Checks if the agent fetched an outdated or non-authoritative policy document.
     """
     for event in events:
-        if event.component == "fetch_refund_policy":
+        if event.component in ("fetch_refund_policy", "fetch_policy"):
             output = event.output or {}
             policy_id = output.get("policy_id", "")
             is_authoritative = output.get("is_authoritative", True)
@@ -92,9 +92,9 @@ def check_missing_validation_precondition(events: List[TraceEvent]) -> Optional[
     """
     has_validated = False
     for event in events:
-        if event.component == "validate_eligibility" and event.status.value == "success":
+        if event.component == "validate_eligibility" and event.status.value != "skipped" and not (event.output or {}).get("skipped"):
             has_validated = True
-        if event.component == "execute_refund":
+        if event.component == "execute_refund" and event.status.value != "skipped":
             if not has_validated:
                 return RuleViolation(
                     rule_name="MissingValidationPreconditionRule",

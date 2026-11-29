@@ -1,9 +1,21 @@
 """
 Forensic Reports REST API endpoint.
-GET  /reports/{run_id}  -> Return full Autopsy Markdown/JSON report for a run
+GET /api/reports/{run_id} -> Return structured JSON + Markdown autopsy report
 """
 
 from fastapi import APIRouter, HTTPException
+
+from backend.app.db.repositories import (
+    RunRepository,
+    DiagnosisRepository,
+    ExperimentRepository,
+    EvaluationRepository,
+)
+from backend.app.reports.generator import ReportGenerator
+from backend.app.schemas.diagnosis import AutopsyDiagnosis
+from backend.app.schemas.evaluation import RegressionEvaluationReport
+from backend.app.schemas.experiment import ReplayExperiment
+from backend.app.schemas.run import AgentRun
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
@@ -11,24 +23,39 @@ router = APIRouter(prefix="/reports", tags=["Reports"])
 @router.get("/{run_id}")
 async def get_report(run_id: str):
     """
-    Generate and return a structured Forensic Report for the given run_id.
-    Combines trace facts, diagnosis hypothesis, replay proof, and regression metrics.
+    Generate and return JSON + Markdown Forensic Report for the given run_id,
+    separating Observed / Detected / Hypothesis / Replay-supported findings.
     """
-    from backend.app.db.repositories import EventRepository, DiagnosisRepository, RunRepository
-
-    run = await RunRepository.get_run(run_id)
-    if not run:
+    run_doc = await RunRepository.get_run(run_id)
+    if not run_doc:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found.")
 
-    events = await EventRepository.get_events_by_run_id(run_id)
-    if not events:
-        raise HTTPException(status_code=404, detail=f"No trace events found for run '{run_id}'.")
+    run_obj = AgentRun(**run_doc)
 
-    diagnosis = await DiagnosisRepository.get_diagnosis(run_id)
+    diag_doc = await DiagnosisRepository.get_diagnosis(run_id)
+    diagnosis = AutopsyDiagnosis(**diag_doc) if diag_doc else None
 
-    from backend.app.reports.generator import generate_autopsy_report
-    from backend.app.schemas.event import TraceEvent
-    trace = [TraceEvent(**e) for e in events]
-    report = generate_autopsy_report(run_id=run_id, trace=trace, diagnosis_dict=diagnosis)
+    exps = await ExperimentRepository.list_experiments(baseline_run_id=run_id)
+    experiment = ReplayExperiment(**exps[0]) if exps else None
 
-    return report
+    evals = await EvaluationRepository.list_evaluations()
+    evaluation = RegressionEvaluationReport(**evals[0]) if evals else None
+
+    json_report = ReportGenerator.generate_json_report(
+        run=run_obj,
+        diagnosis=diagnosis,
+        experiment=experiment,
+        evaluation=evaluation,
+    )
+    markdown = ReportGenerator.generate_markdown_report(
+        run=run_obj,
+        diagnosis=diagnosis,
+        experiment=experiment,
+        evaluation=evaluation,
+    )
+
+    return {
+        "run_id": run_id,
+        "json_report": json_report,
+        "markdown": markdown,
+    }

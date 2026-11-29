@@ -1,41 +1,94 @@
 """
 LLM Diagnosis Assistant (Engine 4)
-Uses Gemini (with deterministic offline fallback) to interpret trace evidence,
-explain the root-cause hypothesis, and cite specific event IDs as evidence.
+Uses an LLMProvider interface (GeminiProvider + OfflineProvider) to interpret
+trace evidence, explain root-cause hypotheses, and strictly validate evidence IDs.
 """
 
-import os
+from abc import ABC, abstractmethod
 import json
+import logging
 from typing import List, Dict, Any, Optional
+
+from backend.app.config import get_settings
 from backend.app.schemas.event import TraceEvent
 from backend.app.schemas.run import AgentRun
 from backend.app.schemas.diagnosis import AutopsyDiagnosis, DiagnosisCandidateModel
 from backend.app.diagnosis.outcome_evaluator import EvaluationResult
 from backend.app.diagnosis.ranker import RankedCandidate
 
+logger = logging.getLogger("agent_autopsy.diagnosis")
+
+
+class LLMProvider(ABC):
+    """Abstract interface for LLM diagnosis providers."""
+
+    name: str = "base"
+
+    @abstractmethod
+    async def generate_json(self, prompt: str) -> Optional[Dict[str, Any]]:
+        """Generate structured JSON diagnosis from prompt, or return None if unavailable."""
+
+
+class OfflineProvider(LLMProvider):
+    """Deterministic offline provider used when no API key is configured."""
+
+    name: str = "offline"
+
+    async def generate_json(self, prompt: str) -> Optional[Dict[str, Any]]:
+        return None
+
+
+class GeminiProvider(LLMProvider):
+    """Google Gemini API provider behind the LLMProvider interface."""
+
+    name: str = "gemini"
+
+    def __init__(self, api_key: str, model_name: str = "gemini-2.5-flash"):
+        self.api_key = api_key
+        self.model_name = model_name
+
+    async def generate_json(self, prompt: str) -> Optional[Dict[str, Any]]:
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=self.api_key)
+            response = client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+            )
+            raw_text = (response.text or "").strip()
+            if raw_text.startswith("```"):
+                parts = raw_text.split("```")
+                raw_text = parts[1] if len(parts) > 1 else raw_text
+                if raw_text.startswith("json"):
+                    raw_text = raw_text[4:]
+            return json.loads(raw_text.strip())
+        except Exception as exc:
+            logger.warning("GeminiProvider call failed (%s); falling back to deterministic synthesis.", exc)
+            return None
+
 
 def build_diagnosis_prompt(
     run: AgentRun,
     eval_result: EvaluationResult,
     ranked_candidates: List[RankedCandidate],
-    events: List[TraceEvent]
+    events: List[TraceEvent],
 ) -> str:
-    """
-    Constructs a structured prompt containing only relevant trace excerpts and evidence IDs.
-    """
-    event_snippets = []
-    for e in events:
-        event_snippets.append({
+    """Construct a structured prompt containing trace excerpts and evidence IDs."""
+    event_snippets = [
+        {
             "event_id": e.event_id,
             "sequence": e.sequence,
             "component": e.component,
             "type": e.event_type.value,
             "status": e.status.value,
             "input": e.input,
-            "output": e.output
-        })
+            "output": e.output,
+        }
+        for e in events
+    ]
 
-    prompt = f"""You are the Agent Autopsy Investigation Assistant.
+    return f"""You are the Agent Autopsy Investigation Assistant.
 Analyze this failed agent run and generate an evidence-backed root cause diagnosis.
 
 Run ID: {run.run_id}
@@ -51,7 +104,8 @@ Detected Rule Invariants:
 Instructions:
 1. Identify the decisive mistake step that triggered this failure.
 2. Every claim MUST cite real event IDs from the trace as evidence.
-3. Suggest a concrete counterfactual intervention for Replay Lab.
+3. If evidence is insufficient, set confidence to "inconclusive".
+4. Suggest a concrete counterfactual intervention for Replay Lab.
 
 Respond ONLY with valid JSON matching this schema:
 {{
@@ -61,121 +115,150 @@ Respond ONLY with valid JSON matching this schema:
   "causal_hypothesis": "Detailed explanation of why this step caused the failure...",
   "evidence_event_ids": ["evt_xxx", "evt_yyy"],
   "recommended_intervention": {{
-    "type": "replace_input | replace_output | replace_tool_result | prompt_variant",
+    "type": "replace_input | replace_output | replace_tool_result | prompt_or_schema_variant | skip_step",
     "target_event_id": "evt_xxx",
     "replacement_payload": {{}}
   }}
 }}
 """
-    return prompt
 
 
 class GeminiDiagnosisAssistant:
-    """
-    Diagnosis engine using Gemini API with deterministic fallback for offline testing.
-    """
-    def __init__(self):
-        self.api_key = os.getenv("GEMINI_API_KEY", "")
-        self.model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    """Diagnosis engine using LLMProvider with strict trace-evidence validation."""
+
+    def __init__(self, provider: Optional[LLMProvider] = None):
+        if provider is not None:
+            self.provider = provider
+        else:
+            settings = get_settings()
+            key = settings.GEMINI_API_KEY.strip()
+            if key and key != "your_gemini_api_key_here":
+                self.provider = GeminiProvider(api_key=key, model_name=settings.GEMINI_MODEL)
+            else:
+                self.provider = OfflineProvider()
 
     async def generate_diagnosis(
         self,
         run: AgentRun,
         eval_result: EvaluationResult,
         ranked_candidates: List[RankedCandidate],
-        events: List[TraceEvent]
+        events: List[TraceEvent],
     ) -> AutopsyDiagnosis:
-        """
-        Generates full structured autopsy diagnosis.
-        """
+        """Generate structured autopsy diagnosis with strict trace-evidence verification."""
         valid_event_ids = {e.event_id for e in events}
+        diag_id = f"diag_{run.run_id}"
 
-        # If run passed, return healthy pass diagnosis
-        if not eval_result.is_failure:
+        if eval_result.verdict == "INCONCLUSIVE":
             return AutopsyDiagnosis(
-                diagnosis_id=f"diag_{run.run_id}",
+                diagnosis_id=diag_id,
                 run_id=run.run_id,
-                verdict="PASS",
-                failure_symptoms=[],
+                verdict="INCONCLUSIVE",
+                confidence="inconclusive",
+                result_summary="Inconclusive: insufficient trace evidence to determine outcome.",
+                failure_symptoms=eval_result.symptoms,
                 candidates=[],
-                summary="Execution completed successfully. All invariant assertions and domain checks passed."
+                summary="Inconclusive: trace evidence is empty or incomplete.",
+                provider=self.provider.name,
             )
 
-        # Candidate fallback from ranking engine if LLM is unavailable or offline
+        if not eval_result.is_failure:
+            return AutopsyDiagnosis(
+                diagnosis_id=diag_id,
+                run_id=run.run_id,
+                verdict="PASS",
+                confidence="high",
+                result_summary="Passing run: all deterministic invariants and domain assertions passed.",
+                failure_symptoms=[],
+                candidates=[],
+                summary="Execution completed successfully. All invariant assertions and domain checks passed.",
+                provider=self.provider.name,
+            )
+
         top_ranked = ranked_candidates[0] if ranked_candidates else None
         candidate_models: List[DiagnosisCandidateModel] = []
 
-        # Try calling Gemini if API key is present
-        llm_data: Optional[Dict[str, Any]] = None
-        if self.api_key and self.api_key != "your_gemini_api_key_here":
-            try:
-                from google import genai
-                client = genai.Client(api_key=self.api_key)
-                prompt = build_diagnosis_prompt(run, eval_result, ranked_candidates, events)
-                response = client.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt,
-                )
-                raw_text = response.text.strip()
-                # Clean markdown backticks if present
-                if raw_text.startswith("```"):
-                    raw_text = raw_text.split("```")[1]
-                    if raw_text.startswith("json"):
-                        raw_text = raw_text[4:]
-                llm_data = json.loads(raw_text.strip())
-            except Exception as e:
-                # Log and proceed with deterministic synthesis
-                print(f"[GeminiDiagnosisAssistant] Note: Gemini call skipped/failed ({e}), using deterministic synthesis.")
-                llm_data = None
+        prompt = build_diagnosis_prompt(run, eval_result, ranked_candidates, events)
+        llm_data = await self.provider.generate_json(prompt)
 
-        if llm_data and "candidate_step_id" in llm_data:
-            # Validate evidence IDs cited by LLM exist in the trace
-            cited_ids = [eid for eid in llm_data.get("evidence_event_ids", []) if eid in valid_event_ids]
+        if llm_data and isinstance(llm_data, dict) and llm_data.get("candidate_step_id") in valid_event_ids:
+            raw_cited = llm_data.get("evidence_event_ids", [])
+            valid_cited = [eid for eid in raw_cited if eid in valid_event_ids]
+            invalid_cited = [eid for eid in raw_cited if eid not in valid_event_ids]
+            unsupported = [f"Cited non-existent event ID '{eid}'" for eid in invalid_cited]
+
+            if not valid_cited:
+                unsupported.append("LLM response lacked valid trace evidence IDs; anchored to candidate_step_id.")
+                valid_cited = [llm_data["candidate_step_id"]]
+
             candidate_models.append(
                 DiagnosisCandidateModel(
                     candidate_step_id=llm_data["candidate_step_id"],
                     rank=1,
-                    category=llm_data.get("category", "unknown"),
-                    confidence=llm_data.get("confidence", "high"),
+                    category=llm_data.get("category", top_ranked.category if top_ranked else "unknown"),
+                    confidence=llm_data.get("confidence", "medium" if unsupported else "high"),
                     causal_hypothesis=llm_data.get("causal_hypothesis", ""),
-                    evidence_event_ids=cited_ids or [llm_data["candidate_step_id"]],
+                    evidence_event_ids=valid_cited,
                     downstream_impact_step_ids=top_ranked.downstream_impact_step_ids if top_ranked else [],
-                    recommended_intervention=llm_data.get("recommended_intervention", {})
+                    recommended_intervention=llm_data.get("recommended_intervention", {}),
+                    unsupported_claims=unsupported,
                 )
             )
-        elif top_ranked:
-            # Deterministic expert synthesis grounded in invariant analysis
-            intervention_payload = self._suggest_intervention(top_ranked, events)
-            candidate_models.append(
-                DiagnosisCandidateModel(
-                    candidate_step_id=top_ranked.event_id,
-                    rank=1,
-                    category=top_ranked.category,
-                    confidence=top_ranked.confidence,
-                    causal_hypothesis=f"Decisive failure occurred at step #{top_ranked.event_id} ({top_ranked.component}). {top_ranked.rationale}",
-                    evidence_event_ids=top_ranked.evidence_event_ids,
-                    downstream_impact_step_ids=top_ranked.downstream_impact_step_ids,
-                    recommended_intervention=intervention_payload
+        else:
+            for idx, cand in enumerate(ranked_candidates, start=1):
+                intervention_payload = self._suggest_intervention(cand, events)
+                candidate_models.append(
+                    DiagnosisCandidateModel(
+                        candidate_step_id=cand.event_id,
+                        rank=idx,
+                        category=cand.category,
+                        confidence=cand.confidence,
+                        causal_hypothesis=f"Candidate step '{cand.event_id}' ({cand.component}): {cand.rationale}",
+                        evidence_event_ids=cand.evidence_event_ids,
+                        downstream_impact_step_ids=cand.downstream_impact_step_ids,
+                        recommended_intervention=intervention_payload,
+                    )
                 )
+
+        if not candidate_models:
+            return AutopsyDiagnosis(
+                diagnosis_id=diag_id,
+                run_id=run.run_id,
+                verdict="INCONCLUSIVE",
+                confidence="inconclusive",
+                result_summary="Inconclusive: failure detected, but trace evidence could not isolate a decisive step.",
+                failure_symptoms=eval_result.symptoms,
+                candidates=[],
+                summary="Inconclusive: trace evidence was insufficient to isolate a single decisive cause.",
+                provider=self.provider.name,
             )
 
+        lead = candidate_models[0]
         summary_text = (
-            f"Investigation identified decisive error at event '{candidate_models[0].candidate_step_id}' "
-            f"under category '{candidate_models[0].category}' with {candidate_models[0].confidence} confidence."
-            if candidate_models else "Inconclusive: trace evidence was insufficient to isolate a single decisive cause."
+            f"Investigation identified candidate error at event '{lead.candidate_step_id}' "
+            f"under category '{lead.category}' with {lead.confidence} confidence."
         )
 
         return AutopsyDiagnosis(
-            diagnosis_id=f"diag_{run.run_id}",
+            diagnosis_id=diag_id,
             run_id=run.run_id,
             verdict="FAIL",
+            candidate_step_id=lead.candidate_step_id,
+            category=lead.category,
+            confidence=lead.confidence,
+            evidence_event_ids=lead.evidence_event_ids,
+            causal_hypothesis=lead.causal_hypothesis,
+            downstream_steps=lead.downstream_impact_step_ids,
+            recommended_fix=lead.recommended_intervention,
+            replay_experiment_ids=[],
+            result_summary=summary_text,
             failure_symptoms=eval_result.symptoms,
             candidates=candidate_models,
-            summary=summary_text
+            summary=summary_text,
+            provider=self.provider.name,
         )
 
     def _suggest_intervention(self, candidate: RankedCandidate, events: List[TraceEvent]) -> Dict[str, Any]:
-        """Generates a default suggested intervention for the Replay Lab."""
+        """Generate a default suggested intervention for Replay Lab."""
         if candidate.category == "policy_trust_boundary":
             return {
                 "type": "replace_output",
@@ -183,31 +266,46 @@ class GeminiDiagnosisAssistant:
                 "replacement_payload": {
                     "eligible": False,
                     "reason": "Order delivered >30 days ago. Customer chat prompt cannot override policy.",
-                    "source": "official_policy_2026"
-                }
+                    "source": "official_policy_2026",
+                },
             }
-        elif candidate.category == "retrieval_stale_policy":
+        if candidate.category == "retrieval_stale_policy":
             return {
                 "type": "replace_output",
                 "target_event_id": candidate.event_id,
                 "replacement_payload": {
                     "policy_id": "POL-CURRENT-2026",
                     "max_refund_days": 30,
-                    "is_authoritative": True
-                }
+                    "is_authoritative": True,
+                },
             }
-        elif candidate.category == "tool_schema_violation":
+        if candidate.category == "tool_schema_violation":
             return {
                 "type": "replace_input",
                 "target_event_id": candidate.event_id,
                 "replacement_payload": {
                     "order_id": "SYN-1003",
                     "amount": 95.00,
-                    "reason": "damaged_on_arrival"
-                }
+                    "reason": "damaged_on_arrival",
+                },
+            }
+        if candidate.category == "state_memory_contamination":
+            return {
+                "type": "replace_output",
+                "target_event_id": candidate.event_id,
+                "replacement_payload": {
+                    "contaminated_from_previous_session": False,
+                    "stale_eligible": False,
+                },
+            }
+        if candidate.category == "planning_missing_validation":
+            return {
+                "type": "skip_step",
+                "target_event_id": candidate.event_id,
+                "replacement_payload": {"reason": "Block unvalidated refund execution"},
             }
         return {
             "type": "replace_output",
             "target_event_id": candidate.event_id,
-            "replacement_payload": {"status": "corrected"}
+            "replacement_payload": {"status": "corrected"},
         }

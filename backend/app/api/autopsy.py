@@ -1,59 +1,60 @@
 """
 Autopsy & Investigation REST API endpoints.
-POST /autopsy/{run_id}/analyze   -> Run full failure investigation pipeline
-GET  /autopsy/{run_id}/diagnosis -> Retrieve saved diagnosis for a run
+POST /api/runs/{run_id}/autopsy     -> Run full investigation pipeline
+GET  /api/diagnoses/{diagnosis_id}   -> Retrieve saved diagnosis (by diagnosis_id or run_id)
 """
 
 from fastapi import APIRouter, HTTPException
-from backend.app.db.repositories import EventRepository, DiagnosisRepository
 
-router = APIRouter(prefix="/autopsy", tags=["Autopsy & Investigation"])
+from backend.app.db.repositories import RunRepository, EventRepository, DiagnosisRepository
+from backend.app.dependency.graph_builder import ExecutionGraph
+from backend.app.diagnosis.llm_assistant import GeminiDiagnosisAssistant
+from backend.app.diagnosis.outcome_evaluator import evaluate_run_outcome
+from backend.app.diagnosis.ranker import rank_candidate_steps
+from backend.app.schemas.event import TraceEvent
+from backend.app.schemas.run import AgentRun
+
+router = APIRouter(tags=["Autopsy & Investigation"])
 
 
-@router.post("/{run_id}/analyze")
+@router.post("/runs/{run_id}/autopsy")
 async def analyze_run(run_id: str):
     """
-    Trigger the full 4-step investigation pipeline on a recorded agent run:
-    1. Deterministic invariant rule checks
-    2. NetworkX dependency graph construction
-    3. Candidate root-cause step ranking
-    4. Gemini-grounded explanation generation
+    Run the 4-stage investigation pipeline (evaluate -> graph -> rank -> LLM)
+    and persist an AutopsyDiagnosis.
     """
-    # Fetch trace events
-    events = await EventRepository.get_events_by_run_id(run_id)
-    if not events:
-        raise HTTPException(status_code=404, detail=f"No events found for run '{run_id}'.")
+    run_doc = await RunRepository.get_run(run_id)
+    if not run_doc:
+        raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found.")
 
-    from backend.app.schemas.event import TraceEvent
-    trace = [TraceEvent(**e) for e in events]
+    events_docs = await EventRepository.get_events_by_run_id(run_id)
+    trace = [TraceEvent(**e) for e in events_docs]
+    run_obj = AgentRun(**run_doc)
 
-    # Engine 2: Outcome evaluation + invariant rules
-    from backend.app.diagnosis.outcome_evaluator import evaluate_outcome
-    evaluation = evaluate_outcome(run_id=run_id, trace=trace)
+    evaluation = evaluate_run_outcome(run_obj, trace)
+    graph = ExecutionGraph(trace)
+    candidates = rank_candidate_steps(trace, evaluation, graph)
 
-    # Engine 3: Graph construction + candidate ranking
-    from backend.app.dependency.graph_builder import build_dependency_graph
-    from backend.app.diagnosis.ranker import rank_candidates
-    graph = build_dependency_graph(trace)
-    candidates = rank_candidates(evaluation, graph)
+    assistant = GeminiDiagnosisAssistant()
+    diagnosis = await assistant.generate_diagnosis(
+        run=run_obj,
+        eval_result=evaluation,
+        ranked_candidates=candidates,
+        events=trace,
+    )
 
-    # Engine 4: Gemini LLM diagnosis
-    from backend.app.diagnosis.llm_assistant import generate_diagnosis
-    diagnosis = generate_diagnosis(run_id=run_id, evaluation=evaluation, candidates=candidates, trace=trace)
-
-    # Persist diagnosis
-    await DiagnosisRepository.save_diagnosis(diagnosis.dict())
-
-    return diagnosis.dict()
+    payload = diagnosis.model_dump(mode="json")
+    await DiagnosisRepository.save_diagnosis(payload)
+    return payload
 
 
-@router.get("/{run_id}/diagnosis")
-async def get_diagnosis(run_id: str):
-    """Retrieve the saved autopsy diagnosis for a previously analyzed run."""
-    diagnosis = await DiagnosisRepository.get_diagnosis(run_id)
+@router.get("/diagnoses/{diagnosis_id}")
+async def get_diagnosis(diagnosis_id: str):
+    """Retrieve saved diagnosis by diagnosis_id or run_id."""
+    diagnosis = await DiagnosisRepository.get_diagnosis(diagnosis_id)
     if not diagnosis:
         raise HTTPException(
             status_code=404,
-            detail=f"No diagnosis found for run '{run_id}'. Run POST /autopsy/{run_id}/analyze first."
+            detail=f"No diagnosis found for '{diagnosis_id}'. Run POST /api/runs/{{run_id}}/autopsy first.",
         )
     return diagnosis

@@ -39,7 +39,17 @@ class EvaluationResult:
 def evaluate_run_outcome(run: AgentRun, events: List[TraceEvent]) -> EvaluationResult:
     """
     Evaluates the complete run against domain assertions and invariant rules.
+    Returns INCONCLUSIVE when trace evidence is empty or insufficient.
     """
+    if not events:
+        return EvaluationResult(
+            is_failure=False,
+            verdict="INCONCLUSIVE",
+            symptoms=["No trace events recorded; insufficient evidence to evaluate outcome."],
+            rule_violations=[],
+            suspicious_event_ids=[],
+        )
+
     symptoms: List[str] = []
     suspicious_event_ids: List[str] = []
 

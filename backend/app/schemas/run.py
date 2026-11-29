@@ -6,7 +6,11 @@ Defines the structure for an entire agent execution run.
 from enum import Enum
 from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class RunStatus(str, Enum):
@@ -52,7 +56,7 @@ class AgentRun(BaseModel):
     total_events: int = Field(default=0, description="Count of recorded trace events")
 
     # Start and end timestamps
-    start_time: datetime = Field(default_factory=datetime.utcnow, description="When run started")
+    start_time: datetime = Field(default_factory=_utc_now, description="When run started")
     end_time: Optional[datetime] = Field(None, description="When run completed")
 
     # Tags for quick filtering

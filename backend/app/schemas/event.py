@@ -6,7 +6,11 @@ Defines the standard structure for recording every single step an AI agent takes
 from enum import Enum
 from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class EventType(str, Enum):
@@ -66,7 +70,7 @@ class TraceEvent(BaseModel):
     duration_ms: float = Field(default=0.0, description="Execution duration in milliseconds")
 
     # Timestamp when the event happened (ISO format)
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="UTC timestamp of the event")
+    timestamp: datetime = Field(default_factory=_utc_now, description="UTC timestamp of the event")
 
     # Extra metadata (schema version, mock flag, tags)
     metadata: Dict[str, Any] = Field(

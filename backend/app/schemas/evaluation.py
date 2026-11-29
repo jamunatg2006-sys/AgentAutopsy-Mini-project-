@@ -5,7 +5,11 @@ Defines structures for candidate fix versions, test matrices, and regression met
 
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class ScenarioResult(BaseModel):
@@ -30,13 +34,29 @@ class RegressionEvaluationReport(BaseModel):
     broken_count: int = Field(default=0, description="Number of passes broken")
     scenario_results: List[ScenarioResult] = Field(default_factory=list, description="Per-scenario breakdown")
     verdict: str = Field(..., description="'ACCEPTED' or 'REJECTED'")
-    evaluated_at: datetime = Field(default_factory=datetime.utcnow, description="Evaluation timestamp")
+    evaluated_at: datetime = Field(default_factory=_utc_now, description="Evaluation timestamp")
 
 
 class ProposedFix(BaseModel):
     """A proposed fix to be evaluated across the regression suite."""
     fix_id: str = Field(..., description="Unique fix ID")
+    project_id: str = Field(default="proj_default", description="Parent project ID")
     name: str = Field(..., description="Short title for fix")
     description: str = Field(..., description="Detailed description of what fix changes")
     category: str = Field(..., description="Target fault category")
+    change_type: str = Field(default="guardrail", description="Type of change (guardrail, prompt, tool_schema, policy)")
+    version: str = Field(default="1.0.0", description="Fix version string")
     patch_details: Dict[str, Any] = Field(default_factory=dict, description="Configuration or prompt patch")
+    created_at: datetime = Field(default_factory=_utc_now, description="Creation timestamp")
+
+
+class CreateFixRequest(BaseModel):
+    """Request payload for creating/saving a FixVersion."""
+    fix_id: Optional[str] = None
+    project_id: str = "proj_default"
+    name: str
+    description: str
+    category: str
+    change_type: str = "guardrail"
+    version: str = "1.0.0"
+    patch_details: Dict[str, Any] = Field(default_factory=dict)

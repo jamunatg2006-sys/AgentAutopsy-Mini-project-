@@ -114,10 +114,10 @@ class ReportGenerator:
 
         report = f"""# Agent Autopsy Investigation Report
 
-**Run ID:** `{run.run_id}`  
-**Agent:** `{run.agent_name}`  
-**Verdict:** **{verdict}**  
-**Scenario:** `{run.scenario_id or 'Custom Query'}`  
+**Run ID:** `{run.run_id}`
+**Agent:** `{run.agent_name}`
+**Verdict:** **{verdict}**
+**Scenario:** `{run.scenario_id or 'Custom Query'}`
 
 ---
 

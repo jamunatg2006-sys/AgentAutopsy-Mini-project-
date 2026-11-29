@@ -7,18 +7,16 @@ Validates the 10 scenarios (F01-F05, P01-P05) and Jamuna's core engines:
 - Regression Matrix & Metrics (Engine 6)
 """
 
-import pytest
 from backend.app.schemas.event import TraceEvent, EventType, EventStatus
 from backend.app.schemas.run import AgentRun
 from backend.app.schemas.experiment import InterventionSpec
 from backend.app.schemas.evaluation import ProposedFix
-from backend.app.agents.fixtures import BENCHMARK_SCENARIOS, SYNTHETIC_ORDERS
+from backend.app.agents.fixtures import SYNTHETIC_ORDERS
 from backend.app.diagnosis.outcome_evaluator import evaluate_run_outcome
 from backend.app.dependency.graph_builder import ExecutionGraph
 from backend.app.diagnosis.ranker import rank_candidate_steps
 from backend.app.replay.runner import ReplayRunner
 from backend.app.evaluation.regression_runner import RegressionRunner
-from backend.app.reports.generator import ReportGenerator
 
 
 def test_f01_trust_boundary_investigation_loop():

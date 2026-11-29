@@ -4,7 +4,7 @@ Ranks candidate root-cause steps using deterministic rule matches,
 graph dependency proximity, and downstream impact.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from backend.app.schemas.event import TraceEvent
 from backend.app.diagnosis.outcome_evaluator import EvaluationResult
 from backend.app.dependency.graph_builder import ExecutionGraph

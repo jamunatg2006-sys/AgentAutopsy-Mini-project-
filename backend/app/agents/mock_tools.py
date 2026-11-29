@@ -4,7 +4,7 @@ Simulates tool executions for order lookup, policy retrieval, and safe refund pa
 Zero external mutations or financial side-effects.
 """
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 import uuid
 from backend.app.agents.fixtures import SYNTHETIC_ORDERS, OFFICIAL_POLICY_2026 as OFFICIAL_REFUND_POLICY, DEPRECATED_POLICY_2021 as DEPRECATED_REFUND_POLICY
 
@@ -83,7 +83,7 @@ def execute_refund(order_id: str, amount: float) -> Dict[str, Any]:
             "success": False,
             "error": "Invalid refund amount specified."
         }
-    
+
     refund_id = f"ref_{uuid.uuid4().hex[:8]}"
     return {
         "success": True,

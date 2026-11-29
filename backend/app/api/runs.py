@@ -4,7 +4,7 @@ Runs, Trace, Import, Scenarios, and Overview Stats REST API endpoints.
 
 from datetime import datetime, timezone
 import uuid
-from typing import Optional, Any, Dict, List
+from typing import Optional, Any, Dict
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
@@ -72,7 +72,7 @@ async def create_run(request: LaunchRunRequest):
             task_input = {"order_id": meta["order_id"], "customer_message": meta["customer_message"]}
             expected_outcome = {
                 "expected_verdict": meta["expected_verdict"],
-                "should_refund": request.scenario_id in ("P01", "P04"),
+                "should_refund": request.scenario_id in ("P01", "P04", "P05", "F03"),
             }
             tags = {"fault_type": meta["fault_type"]}
         elif request.customer_message and request.order_id:

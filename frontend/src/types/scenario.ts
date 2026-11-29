@@ -14,3 +14,5 @@ export interface BenchmarkScenario {
   decisive_step_component?: string;
   expected_failure_symptom?: string;
 }
+
+export type ScenarioDefinition = BenchmarkScenario;

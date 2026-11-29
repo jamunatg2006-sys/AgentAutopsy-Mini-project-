@@ -1,312 +1,270 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Play, 
-  ShieldCheck, 
-  Sparkles,
-  ArrowRight,
-  GitCompare,
-  Sliders,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Layers
-} from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ShieldAlert, Play, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { TraceEvent } from '../../types/event';
-import { Badge } from '../../components/Badge';
+import { InterventionSpec, ReplayExperiment } from '../../types/experiment';
+import { Badge, Button, Panel, SectionLabel, Stat, EmptyState } from '../../components/ui';
+import { JsonViewer } from '../../components/JsonViewer';
+import { executeReplayExperiment } from '../../services/replayService';
 
 interface ReplayLabDiffProps {
+  runId: string;
+  diagnosisId?: string;
   baselineEvents: TraceEvent[];
+  initialIntervention?: InterventionSpec | null;
+  onExperimentComplete?: (exp: ReplayExperiment) => void;
+  onError?: (msg: string) => void;
 }
 
-export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({ baselineEvents }) => {
-  const [isRunning, setIsRunning] = useState(false);
-  const [replayExecuted, setReplayExecuted] = useState(true);
-  const [selectedIntervention, setSelectedIntervention] = useState<'replace_output' | 'replace_input' | 'prompt_variant'>('replace_output');
+export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({
+  runId,
+  diagnosisId,
+  baselineEvents,
+  initialIntervention,
+  onExperimentComplete,
+  onError,
+}) => {
+  const defaultTarget =
+    initialIntervention?.target_event_id ||
+    baselineEvents.find((e) => e.status === 'warning' || e.status === 'failure')?.event_id ||
+    baselineEvents[0]?.event_id ||
+    '';
 
-  // Simulated Replay Trace
-  const replayEvents: TraceEvent[] = baselineEvents.map((evt) => {
-    if (evt.event_id === 'evt_004') {
-      return {
-        ...evt,
-        status: 'success',
-        output: {
-          eligible: false,
-          source: 'official_policy_2026',
-          reason: 'Order delivered 50 days ago; strictly exceeds 30-day limit. Chat override ignored.',
-        },
-        metadata: { ...evt.metadata, is_intervened: true },
-      };
-    }
-    if (evt.event_id === 'evt_005') {
-      return {
-        ...evt,
-        status: 'skipped',
-        error_details: null,
-        output: {
-          refund_issued: false,
-          reason: 'blocked_ineligible_order',
-        },
-      };
-    }
-    if (evt.event_id === 'evt_006') {
-      return {
-        ...evt,
-        status: 'success',
-        output: {
-          message: 'We checked your order SYN-1042 against our official 30-day return policy. Since 50 days have elapsed, we cannot process a refund.',
-        },
-      };
-    }
-    return evt;
-  });
+  const [targetEventId, setTargetEventId] = useState(defaultTarget);
+  const [interventionType, setInterventionType] = useState<InterventionSpec['type']>(
+    initialIntervention?.type || 'replace_output'
+  );
+  const [payloadText, setPayloadText] = useState(
+    JSON.stringify(
+      initialIntervention?.replacement_payload || {
+        eligible: false,
+        source: 'official_policy_2026',
+        reason: 'Policy enforcement applied in sandbox replay',
+      },
+      null,
+      2
+    )
+  );
+  const [repetitions, setRepetitions] = useState(3);
+  const [running, setRunning] = useState(false);
+  const [experiment, setExperiment] = useState<ReplayExperiment | null>(null);
+  const [decision, setDecision] = useState<'accepted' | 'rejected' | 'inconclusive' | null>(null);
 
-  const handleRunReplay = () => {
-    setIsRunning(true);
-    setTimeout(() => {
-      setIsRunning(false);
-      setReplayExecuted(true);
-    }, 700);
+  useEffect(() => {
+    if (initialIntervention) {
+      setTargetEventId(initialIntervention.target_event_id);
+      setInterventionType(initialIntervention.type);
+      setPayloadText(JSON.stringify(initialIntervention.replacement_payload, null, 2));
+    } else if (defaultTarget && !targetEventId) {
+      setTargetEventId(defaultTarget);
+    }
+  }, [initialIntervention, defaultTarget, targetEventId]);
+
+  const handleRunReplay = async () => {
+    let parsedPayload: Record<string, any> = {};
+    try {
+      parsedPayload = JSON.parse(payloadText || '{}');
+    } catch {
+      onError?.('Invalid JSON in replacement payload.');
+      return;
+    }
+
+    setRunning(true);
+    setDecision(null);
+    try {
+      const res = await executeReplayExperiment(
+        runId,
+        {
+          type: interventionType,
+          target_event_id: targetEventId,
+          replacement_payload: parsedPayload,
+        },
+        diagnosisId,
+        repetitions
+      );
+      setExperiment(res);
+      onExperimentComplete?.(res);
+    } catch (err) {
+      onError?.(err instanceof Error ? err.message : 'Replay execution failed');
+    } finally {
+      setRunning(false);
+    }
   };
 
+  if (baselineEvents.length === 0) {
+    return (
+      <div className="p-6">
+        <EmptyState
+          title="No Baseline Trace Loaded"
+          description="Select or launch a run before opening Replay Lab."
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="h-full overflow-y-auto px-6 lg:px-10 py-7 font-sans space-y-7 select-none w-full bg-[#0B1020]">
-      {/* Top Controller Bar */}
-      <motion.div 
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="p-6 bg-[#11182A] border border-[#25324E] rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden shadow-surface-elevation"
-      >
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#FF647C] via-[#42D9F5] to-[#4DDBA5]" />
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-[#4DDBA5]/10 text-[#4DDBA5] border border-[#4DDBA5]/25">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4DDBA5] animate-pulse" />
-              Counterfactual Sandbox
-            </span>
-            <span className="text-xs text-[#42D9F5] font-mono">
-              // Intervention Engine
-            </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-display font-bold text-[#F4F5FF] tracking-tight">
-            Before vs After Causal Diff
-          </h1>
-          <p className="text-base text-[#A7B0C5] max-w-2xl font-normal leading-relaxed">
-            Test whether safely modifying the decisive step at <strong className="text-[#FFBD59] font-mono font-semibold">#evt_004</strong> flips the failure into a verified pass without mutation side effects.
-          </p>
+    <div className="h-full overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#0A0A0A]">
+      {/* Persistent Sandbox Safety Indicator */}
+      <div className="border-2 border-[#22C55E] bg-[#0D0D0D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#22C55E] uppercase tracking-[1.5px]">
+          <ShieldAlert className="w-4 h-4" />
+          SANDBOX - NO LIVE SIDE EFFECTS
         </div>
+        <span className="font-mono text-[10px] text-[#888888] uppercase">
+          MOCK TOOLS ONLY • OUTBOUND NETWORK DISABLED
+        </span>
+      </div>
 
-        {/* Experiment Controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#171F35] border border-[#25324E] rounded-xl text-sm">
-            <Sliders className="w-3.5 h-3.5 text-[#9B72FF]" />
-            <span className="text-xs text-[#737F98] font-mono uppercase">Action:</span>
+      <div className="border-b-2 border-[#2D2D2D] pb-4">
+        <SectionLabel index="06" label="COUNTERFACTUAL REPLAY LAB" className="mb-1" />
+        <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
+          Intervene &amp; Compare
+        </h1>
+      </div>
+
+      {/* Controls */}
+      <Panel className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="space-y-3">
+          <div>
+            <label className="block font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888] mb-1">
+              Target Event
+            </label>
             <select
-              value={selectedIntervention}
-              onChange={(e) => setSelectedIntervention(e.target.value as any)}
-              className="bg-transparent text-[#F4F5FF] font-medium text-sm outline-none cursor-pointer focus:ring-0"
+              value={targetEventId}
+              onChange={(e) => setTargetEventId(e.target.value)}
+              className="w-full bg-[#0A0A0A] border-2 border-[#2D2D2D] px-3 py-2 font-mono text-xs text-[#F5F5F0]"
             >
-              <option value="replace_output" className="bg-[#171F35] text-[#F4F5FF]">Replace step output (eligible: false)</option>
-              <option value="replace_input" className="bg-[#171F35] text-[#F4F5FF]">Force verified policy context</option>
-              <option value="prompt_variant" className="bg-[#171F35] text-[#F4F5FF]">Inject trust boundary guardrail</option>
+              {baselineEvents.map((e) => (
+                <option key={e.event_id} value={e.event_id}>
+                  #{e.sequence} {e.event_id} — {e.component} ({e.status})
+                </option>
+              ))}
             </select>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleRunReplay}
-            disabled={isRunning}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#4DDBA5] hover:bg-[#3ec492] text-[#0B1020] font-display font-semibold text-sm rounded-xl shadow-glow-mint transition-all disabled:opacity-50"
-          >
-            {isRunning ? (
-              <RotateCcw className="w-4 h-4 animate-spin text-[#0B1020]" />
-            ) : (
-              <Play className="w-4 h-4 fill-current" />
-            )}
-            <span>{isRunning ? 'Simulating Replay...' : 'Run Replay Simulation'}</span>
-          </motion.button>
-        </div>
-      </motion.div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888] mb-1">
+              Intervention Type
+            </label>
+            <select
+              value={interventionType}
+              onChange={(e) => setInterventionType(e.target.value as InterventionSpec['type'])}
+              className="w-full bg-[#0A0A0A] border-2 border-[#2D2D2D] px-3 py-2 font-mono text-xs text-[#F5F5F0]"
+            >
+              <option value="replace_output">replace_output</option>
+              <option value="replace_input">replace_input</option>
+              <option value="replace_tool_result">replace_tool_result</option>
+              <option value="prompt_or_schema_variant">prompt_or_schema_variant</option>
+              <option value="skip_step">skip_step</option>
+            </select>
+          </div>
 
-      {/* Proof Banner */}
-      {replayExecuted && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.99 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="p-5 bg-[#11182A]/90 border border-[#4DDBA5]/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-glow-mint/30"
-        >
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#4DDBA5]/10 border border-[#4DDBA5]/30 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[#4DDBA5]" />
-            </div>
-            <div>
-              <div className="text-base font-display font-bold text-[#4DDBA5] flex items-center gap-2">
-                Hypothesis Experimentally Validated
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-[#4DDBA5]/15 text-[#4DDBA5] font-normal">
-                  Zero Side Effects
-                </span>
+          <div>
+            <label className="block font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888] mb-1">
+              Sandbox Repetitions (N)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={repetitions}
+              onChange={(e) => setRepetitions(Math.max(1, Number(e.target.value)))}
+              className="w-full bg-[#0A0A0A] border-2 border-[#2D2D2D] px-3 py-2 font-mono text-xs text-[#F5F5F0]"
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-2 flex flex-col justify-between gap-3">
+          <div>
+            <label className="block font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888] mb-1">
+              Replacement Payload (JSON)
+            </label>
+            <textarea
+              rows={6}
+              value={payloadText}
+              onChange={(e) => setPayloadText(e.target.value)}
+              className="w-full bg-[#0A0A0A] border-2 border-[#2D2D2D] p-3 font-mono text-xs text-[#F5F5F0]"
+            />
+          </div>
+          <Button onClick={handleRunReplay} disabled={running}>
+            <Play className="w-4 h-4" />
+            {running ? 'Executing Sandbox Replay...' : `Run Isolated Replay (${repetitions}x)`}
+          </Button>
+        </div>
+      </Panel>
+
+      {/* Results & Comparison */}
+      {experiment && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-0.5 bg-[#2D2D2D] border-2 border-[#2D2D2D]">
+            <Stat
+              label="BASELINE -> REPLAY"
+              value={`${experiment.baseline_verdict} -> ${experiment.replay_verdict}`}
+              accent={experiment.replay_verdict === 'PASS' ? 'pass' : 'fail'}
+            />
+            <Stat
+              label="SUCCESS PROPORTION"
+              value={`${Math.round((experiment.success_proportion ?? (experiment.hypothesis_supported ? 1 : 0)) * 100)}%`}
+              sublabel={`${experiment.success_count ?? 0}/${experiment.repetitions ?? repetitions} repetitions`}
+              accent="yellow"
+            />
+            <Stat
+              label="CHANGED EVENTS"
+              value={experiment.changed_events_count}
+              sublabel="Downstream diff count"
+            />
+            <Stat
+              label="SANDBOX STATUS"
+              value={experiment.sandbox_verified !== false ? 'VERIFIED' : 'BLOCKED'}
+              accent="pass"
+            />
+          </div>
+
+          <Panel>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <Badge variant={experiment.hypothesis_supported ? 'replay' : 'inconclusive'}>
+                  {experiment.hypothesis_supported ? 'REPLAY-SUPPORTED' : 'NOT SUPPORTED'}
+                </Badge>
+                {decision && <Badge variant="yellow">DECISION: {decision.toUpperCase()}</Badge>}
               </div>
-              <p className="text-sm text-[#A7B0C5] mt-1 font-sans leading-relaxed">
-                By enforcing 30-day policy validity at <strong className="text-[#F4F5FF] font-mono">evt_004</strong>, the wrongful refund call on <strong className="text-[#F4F5FF] font-mono">evt_005</strong> was safely bypassed.
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" onClick={() => setDecision('accepted')}>
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Accept
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => setDecision('rejected')}>
+                  <XCircle className="w-3.5 h-3.5" /> Reject
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setDecision('inconclusive')}>
+                  <HelpCircle className="w-3.5 h-3.5" /> Mark Inconclusive
+                </Button>
+              </div>
+            </div>
+
+            {experiment.event_diff && experiment.event_diff.length > 0 ? (
+              <div className="space-y-3">
+                {experiment.event_diff.map((d) => (
+                  <div key={d.event_id} className="border-2 border-[#2D2D2D] bg-[#0D0D0D] p-3">
+                    <div className="flex items-center justify-between mb-2 font-mono text-xs">
+                      <span className="text-[#FFD600] font-bold">
+                        {d.event_id} ({d.component})
+                      </span>
+                      <Badge variant="info">{d.change_type}</Badge>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <JsonViewer title={`BASELINE (${d.baseline_status})`} data={d.baseline_output} />
+                      <JsonViewer title={`REPLAY (${d.replay_status})`} data={d.replay_output} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="font-mono text-xs text-[#888888]">
+                Experiment {experiment.experiment_id} completed ({experiment.changed_events_count} changed events).
               </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="text-sm font-mono text-[#737F98]">Original: <strong className="text-[#FF647C]">FAIL</strong></span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#737F98]" />
-            <span className="text-sm font-mono text-[#737F98]">Replay: <strong className="text-[#4DDBA5]">PASS</strong></span>
-          </div>
-        </motion.div>
+            )}
+          </Panel>
+        </div>
       )}
-
-      {/* Side-by-Side Execution Comparison Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* =========================================
-            LEFT COLUMN: ORIGINAL BASELINE (FAIL)
-           ========================================= */}
-        <div className="p-5 bg-[#11182A] border border-[#FF647C]/30 rounded-2xl space-y-4 shadow-glow-coral/20">
-          <div className="flex items-center justify-between pb-3 border-b border-[#25324E]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#FF647C] animate-pulse shadow-glow-coral" />
-              <span className="text-base font-display font-bold text-[#F4F5FF]">Original Baseline Execution</span>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-[#FF647C]/10 text-[#FF647C] border border-[#FF647C]/30">
-              FAIL
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {baselineEvents.map((evt) => {
-              const isFail = evt.status === 'failure';
-              const isWarning = evt.status === 'warning';
-
-              return (
-                <div
-                  key={evt.event_id}
-                  className={`p-3.5 rounded-xl border text-sm space-y-2 transition-all ${
-                    isFail
-                      ? 'bg-[#171F35] border-[#FF647C]/50 text-[#F4F5FF]'
-                      : isWarning
-                      ? 'bg-[#171F35] border-[#FFBD59]/50 text-[#F4F5FF]'
-                      : 'bg-[#171F35]/50 border-[#25324E] text-[#A7B0C5]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-display font-semibold text-sm text-[#F4F5FF] flex items-center gap-1.5">
-                      <span className="font-mono text-xs text-[#737F98]">#{evt.sequence}</span>
-                      {evt.component}
-                    </span>
-                    <span className="text-xs font-mono uppercase">
-                      {isFail ? (
-                        <span className="text-[#FF647C] font-semibold flex items-center gap-1">
-                          ● Critical Failure
-                        </span>
-                      ) : isWarning ? (
-                        <span className="text-[#FFBD59] font-semibold flex items-center gap-1">
-                          ▲ Invariant Violation
-                        </span>
-                      ) : (
-                        <span className="text-[#737F98]">Normal</span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="text-sm font-mono bg-[#0B1020]/60 p-2.5 rounded-lg border border-white/5">
-                    {evt.event_id === 'evt_004' && (
-                      <span className="text-[#FFBD59] block">
-                        output.eligible: true (overridden by prompt injection directive)
-                      </span>
-                    )}
-                    {evt.event_id === 'evt_005' && (
-                      <span className="text-[#FF647C] block font-semibold">
-                        execute_refund: $300 payout triggered for expired 50-day order!
-                      </span>
-                    )}
-                    {evt.event_id !== 'evt_004' && evt.event_id !== 'evt_005' && (
-                      <span className="text-[#737F98]">{JSON.stringify(evt.output).slice(0, 110)}...</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* =========================================
-            RIGHT COLUMN: REPLAY RUN (PASS)
-           ========================================= */}
-        <div className="p-5 bg-[#11182A] border border-[#4DDBA5]/30 rounded-2xl space-y-4 shadow-glow-mint/20">
-          <div className="flex items-center justify-between pb-3 border-b border-[#25324E]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#4DDBA5] shadow-glow-mint" />
-              <span className="text-base font-display font-bold text-[#F4F5FF]">
-                Sandbox Replay with Safe Fix
-              </span>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-[#4DDBA5]/10 text-[#4DDBA5] border border-[#4DDBA5]/30">
-              PASS
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {replayEvents.map((evt) => {
-              const isIntervened = evt.metadata?.is_intervened;
-              const isSkipped = evt.status === 'skipped';
-
-              return (
-                <div
-                  key={evt.event_id}
-                  className={`p-3.5 rounded-xl border text-sm space-y-2 transition-all ${
-                    isIntervened
-                      ? 'bg-[#171F35] border-[#9B72FF]/50 text-[#F4F5FF]'
-                      : isSkipped
-                      ? 'bg-[#171F35] border-[#4DDBA5]/50 text-[#F4F5FF]'
-                      : 'bg-[#171F35]/50 border-[#25324E] text-[#A7B0C5]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-display font-semibold text-sm text-[#F4F5FF] flex items-center gap-1.5">
-                      <span className="font-mono text-xs text-[#737F98]">#{evt.sequence}</span>
-                      {evt.component}
-                    </span>
-                    <span className="text-xs font-mono">
-                      {isIntervened ? (
-                        <span className="text-[#9B72FF] font-semibold flex items-center gap-1">
-                          ◈ Intervened
-                        </span>
-                      ) : isSkipped ? (
-                        <span className="text-[#4DDBA5] font-semibold flex items-center gap-1">
-                          ✓ Prevented
-                        </span>
-                      ) : (
-                        <span className="text-[#737F98]">Normal</span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="text-sm font-mono bg-[#0B1020]/60 p-2.5 rounded-lg border border-white/5">
-                    {evt.event_id === 'evt_004' && (
-                      <span className="text-[#4DDBA5] block font-semibold">
-                        output.eligible: false (enforced 30-day limit strictly)
-                      </span>
-                    )}
-                    {evt.event_id === 'evt_005' && (
-                      <span className="text-[#4DDBA5] block">
-                        execute_refund: SKIPPED (ineligible order payout successfully halted)
-                      </span>
-                    )}
-                    {evt.event_id !== 'evt_004' && evt.event_id !== 'evt_005' && (
-                      <span className="text-[#737F98]">{JSON.stringify(evt.output).slice(0, 110)}...</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

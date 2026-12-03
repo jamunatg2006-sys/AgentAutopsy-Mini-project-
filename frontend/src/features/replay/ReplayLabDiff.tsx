@@ -12,6 +12,7 @@ interface ReplayLabDiffProps {
   baselineEvents: TraceEvent[];
   initialIntervention?: InterventionSpec | null;
   onExperimentComplete?: (exp: ReplayExperiment) => void;
+  onAcceptReplayRun?: (replayRunId: string) => void;
   onError?: (msg: string) => void;
 }
 
@@ -21,6 +22,7 @@ export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({
   baselineEvents,
   initialIntervention,
   onExperimentComplete,
+  onAcceptReplayRun,
   onError,
 }) => {
   const defaultTarget =
@@ -50,14 +52,20 @@ export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({
   const [decision, setDecision] = useState<'accepted' | 'rejected' | 'inconclusive' | null>(null);
 
   useEffect(() => {
+    setExperiment(null);
+    setDecision(null);
     if (initialIntervention) {
       setTargetEventId(initialIntervention.target_event_id);
       setInterventionType(initialIntervention.type);
       setPayloadText(JSON.stringify(initialIntervention.replacement_payload, null, 2));
-    } else if (defaultTarget && !targetEventId) {
-      setTargetEventId(defaultTarget);
+    } else {
+      const smartTarget =
+        baselineEvents.find((e) => e.status === 'warning' || e.status === 'failure')?.event_id ||
+        baselineEvents[0]?.event_id ||
+        '';
+      setTargetEventId(smartTarget);
     }
-  }, [initialIntervention, defaultTarget, targetEventId]);
+  }, [runId, baselineEvents, initialIntervention]);
 
   const handleRunReplay = async () => {
     let parsedPayload: Record<string, any> = {};
@@ -228,8 +236,17 @@ export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({
                 {decision && <Badge variant="yellow">DECISION: {decision.toUpperCase()}</Badge>}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" onClick={() => setDecision('accepted')}>
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Accept
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setDecision('accepted');
+                    if (experiment.replay_run_id) {
+                      onAcceptReplayRun?.(experiment.replay_run_id);
+                    }
+                  }}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Accept &amp; Set Active
                 </Button>
                 <Button size="sm" variant="danger" onClick={() => setDecision('rejected')}>
                   <XCircle className="w-3.5 h-3.5" /> Reject

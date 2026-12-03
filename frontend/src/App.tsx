@@ -119,7 +119,7 @@ function WorkbenchShell() {
     try {
       const diag = await runAutopsy(activeRun.run_id);
       setActiveDiagnosis(diag);
-      pushToast(`Autopsy completed: ${diag.verdict}`, 'success');
+      pushToast(`Autopsy (${activeRun.run_id}): ${diag.verdict}`, diag.verdict === 'PASS' ? 'success' : 'info');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Autopsy failed';
       setDiagError(msg);
@@ -250,6 +250,17 @@ function WorkbenchShell() {
                   diagnosisId={activeDiagnosis?.diagnosis_id}
                   baselineEvents={activeEvents}
                   initialIntervention={pendingIntervention}
+                  onExperimentComplete={(exp) => {
+                    loadRuns();
+                    pushToast(
+                      `Replay ${exp.replay_verdict}: ${exp.baseline_verdict} -> ${exp.replay_verdict}`,
+                      exp.replay_verdict === 'PASS' ? 'success' : 'error'
+                    );
+                  }}
+                  onAcceptReplayRun={(replayRunId) => {
+                    setActiveRunId(replayRunId);
+                    pushToast(`Active run switched to ${replayRunId}`, 'success');
+                  }}
                   onError={(msg) => pushToast(msg, 'error')}
                 />
               }

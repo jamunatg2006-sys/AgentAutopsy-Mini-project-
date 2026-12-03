@@ -25,6 +25,9 @@ from backend.app.schemas.evaluation import ProposedFix
 from backend.app.schemas.event import TraceEvent
 from backend.app.schemas.experiment import InterventionSpec
 from backend.app.schemas.run import AgentRun
+from backend.app.tracing.normalizer import normalize_trace
+from backend.app.schemas.experiment import InterventionSpec
+from backend.app.schemas.run import AgentRun
 from backend.app.tracing.logger import TraceLogger, redact_secrets
 from backend.app.tracing.normalizer import normalize_trace_with_report
 
@@ -231,3 +234,64 @@ async def test_raw_events_are_immutable():
     await EventRepository.create_events([evt])
     with pytest.raises(ValueError, match="immutable"):
         await EventRepository.create_events([evt])
+
+
+def test_generic_rules_and_observability_on_external_trace():
+    raw = {
+        "steps": [
+            {
+                "name": "planner",
+                "model_name": "gemini-2.5-flash",
+                "usage": {"prompt_tokens": 120, "completion_tokens": 45},
+                "cost_usd": 0.0002,
+                "code_location": {"file": "agent/planner.py", "line": 42},
+                "args": {"query": "book hotel BK-1001"},
+                "result": {"booking_id": "BK-1001"},
+            },
+            {
+                "name": "book_hotel_tool",
+                "status": "success",
+                "args": {"booking_id": "BK-9999"},
+                "result": {"confirmed": True},
+            },
+        ]
+    }
+    events = normalize_trace(raw, run_id="run_ext_001")
+    assert events[0].model_name == "gemini-2.5-flash"
+    assert events[0].tokens_in == 120
+    assert events[0].tokens_out == 45
+    assert events[0].source_file == "agent/planner.py"
+    assert events[0].line_number == 42
+    assert events[1].memory_diff is not None
+
+    violations = run_all_rules(events)
+    assert any(v.rule_name == "ToolArgGroundingRule" for v in violations)
+
+
+def test_external_trace_replay_and_custom_regression():
+    raw = [
+        {"component": "verify_access", "event_type": "validation", "status": "warning", "input": {"user": "u1"}, "output": {"allowed": True}},
+        {"component": "delete_records", "event_type": "tool", "status": "failure", "input": {"id": 1}, "output": {}, "error": "Unauthorized delete"},
+    ]
+    events = normalize_trace(raw, run_id="run_ext_replay")
+    run_obj = AgentRun(run_id="run_ext_replay", input_summary="External delete test", total_events=len(events))
+
+    spec = InterventionSpec(type="replace_output", target_event_id="evt_001", replacement_payload={"allowed": False})
+    exp, _, replay_events = ReplayRunner().execute_replay(run_obj, events, spec, repetitions=1)
+    assert exp.replay_verdict == "PASS"
+    assert replay_events[1].status.value == "skipped"
+
+    runner = RegressionRunner()
+    fix = ProposedFix(
+        fix_id="fix_ext",
+        name="Enforce access check",
+        description="Block unauthorized delete",
+        category="policy_trust_boundary",
+        patch_details={"intervention": spec.model_dump()},
+    )
+    report = runner.evaluate_fix(
+        fix,
+        extra_scenarios=[{"scenario_id": "EXT_01", "name": "External Delete Guard", "events": raw, "expected_verdict": "FAIL"}],
+    )
+    assert report.total_scenarios_tested == 11
+    assert any(r.scenario_id == "EXT_01" and r.status_change == "rescued" for r in report.scenario_results)

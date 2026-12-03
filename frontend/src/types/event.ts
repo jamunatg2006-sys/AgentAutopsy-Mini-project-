@@ -18,6 +18,13 @@ export interface TraceEvent {
   error_details?: Record<string, any> | string | null;
   duration_ms: number;
   timestamp: string;
+  model_name?: string | null;
+  tokens_in?: number | null;
+  tokens_out?: number | null;
+  cost_usd?: number | null;
+  source_file?: string | null;
+  line_number?: number | null;
+  memory_diff?: Record<string, any> | null;
   metadata?: {
     schema_version?: string;
     mocked?: boolean;

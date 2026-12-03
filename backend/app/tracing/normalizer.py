@@ -110,6 +110,28 @@ def normalize_trace_with_report(
             meta["incomplete_trace_data"] = True
             warnings.append(f"Event {event_id} missing fields: {', '.join(missing_fields)}")
 
+        raw_err = item.get("error_details") or item.get("error")
+        if raw_err is not None and not isinstance(raw_err, dict):
+            raw_err = {"message": str(raw_err)}
+
+        usage = item.get("usage") or item.get("token_usage") or {}
+        tokens_in = item.get("tokens_in") or usage.get("prompt_tokens") or usage.get("input_tokens")
+        tokens_out = item.get("tokens_out") or usage.get("completion_tokens") or usage.get("output_tokens")
+        code_loc = item.get("code_location") or {}
+        source_file = item.get("source_file") or code_loc.get("file")
+        line_number = item.get("line_number") or code_loc.get("line")
+
+        norm_input = redact_secrets(inp if isinstance(inp, dict) else {"raw": inp})
+        norm_output = redact_secrets(out if isinstance(out, dict) else {"raw": out})
+
+        memory_diff = item.get("memory_diff") or item.get("state_diff")
+        if memory_diff is None and normalized_events and isinstance(norm_output, dict):
+            prev_out = normalized_events[-1].output or {}
+            added = {k: v for k, v in norm_output.items() if k not in prev_out}
+            modified = {k: {"from": prev_out[k], "to": v} for k, v in norm_output.items() if k in prev_out and prev_out[k] != v}
+            if added or modified:
+                memory_diff = {"added": added, "modified": modified}
+
         event = TraceEvent(
             event_id=event_id,
             run_id=run_id,
@@ -118,11 +140,18 @@ def normalize_trace_with_report(
             timestamp=ts,
             component=component,
             event_type=event_type,
-            input=redact_secrets(inp if isinstance(inp, dict) else {"raw": inp}),
-            output=redact_secrets(out if isinstance(out, dict) else {"raw": out}),
+            input=norm_input,
+            output=norm_output,
             status=status,
-            error_details=redact_secrets(item.get("error_details")),
+            error_details=redact_secrets(raw_err),
             duration_ms=float(item.get("duration_ms") or 0.0),
+            model_name=item.get("model_name") or item.get("model"),
+            tokens_in=int(tokens_in) if tokens_in is not None else None,
+            tokens_out=int(tokens_out) if tokens_out is not None else None,
+            cost_usd=float(item["cost_usd"]) if item.get("cost_usd") is not None else None,
+            source_file=str(source_file) if source_file else None,
+            line_number=int(line_number) if line_number is not None else None,
+            memory_diff=redact_secrets(memory_diff) if memory_diff is not None else None,
             metadata=redact_secrets(meta),
         )
         normalized_events.append(event)

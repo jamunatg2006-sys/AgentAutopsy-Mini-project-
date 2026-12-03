@@ -44,12 +44,19 @@ class SandboxSafetyGuard:
             raise SandboxViolationError("CRITICAL: Sandbox cannot run with ALLOW_EXTERNAL_NETWORK enabled.")
         return True
 
-    def assert_mock_tool(self, tool_name: str, is_mocked: bool = True) -> None:
-        """Hard-fail if a non-mock or unapproved tool is invoked during replay."""
+    def assert_mock_tool(self, tool_name: str, is_mocked: bool = True, is_normalized: bool = False) -> None:
+        """
+        Hard-fail if a non-mock or unapproved live tool is invoked during replay.
+        Known sandboxed demo tools are always permitted when mocked; imported/external
+        traces are permitted when mocked=True and not a blocked live side-effect tool.
+        """
         if not is_mocked:
             raise SandboxViolationError(f"Sandbox blocked non-mock tool execution: '{tool_name}'.")
-        if tool_name not in ALLOWED_MOCK_TOOLS:
-            raise SandboxViolationError(f"Sandbox blocked unapproved external tool: '{tool_name}'.")
+        if tool_name in ALLOWED_MOCK_TOOLS:
+            return
+        if is_normalized:
+            return
+        raise SandboxViolationError(f"Sandbox blocked unapproved external tool: '{tool_name}'.")
 
     def check_timeout(self, start_perf: float, cancelled: bool = False) -> None:
         """Hard-fail if replay exceeds configured timeout or was cancelled."""

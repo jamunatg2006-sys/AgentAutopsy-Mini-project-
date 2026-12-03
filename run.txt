@@ -1,0 +1,3 @@
+npm run dev
+ cd "D:\AgentAutopsy(MINI Project)"
+>> python -m uvicorn backend.app.main:app --port 8000

@@ -30,6 +30,7 @@ export const RunsExplorerPage: React.FC<RunsExplorerPageProps> = ({
       const q = query.toLowerCase();
       return (
         r.run_id.toLowerCase().includes(q) ||
+        (r.agent_name || '').toLowerCase().includes(q) ||
         (r.scenario_id || '').toLowerCase().includes(q) ||
         r.input_summary.toLowerCase().includes(q)
       );
@@ -41,6 +42,15 @@ export const RunsExplorerPage: React.FC<RunsExplorerPageProps> = ({
       key: 'run_id',
       header: 'Run ID',
       render: (r) => <span className="font-mono text-xs font-bold text-[#FFD600]">{r.run_id}</span>,
+    },
+    {
+      key: 'agent_name',
+      header: 'Agent',
+      render: (r) => (
+        <span className="font-mono text-xs text-[#F5F5F0]">
+          {r.agent_name || 'ImportedAgent'}
+        </span>
+      ),
     },
     {
       key: 'scenario',
@@ -89,7 +99,7 @@ export const RunsExplorerPage: React.FC<RunsExplorerPageProps> = ({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by run_id, scenario (F01..P05), or prompt..."
+            placeholder="Filter by run_id, agent name, scenario (F01..P05), or prompt..."
             aria-label="Filter runs"
             className="w-full bg-[#111111] border-2 border-[#2D2D2D] pl-9 pr-3 py-2 font-mono text-xs text-[#F5F5F0] focus:border-[#FFD600] outline-none"
           />

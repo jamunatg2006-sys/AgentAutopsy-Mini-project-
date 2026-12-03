@@ -3,6 +3,8 @@ Deterministic Invariant Rules
 Defines specific rules to detect failures in the agent's execution trace.
 """
 
+import json
+import re
 from typing import List, Dict, Any, Optional
 from backend.app.schemas.event import TraceEvent
 
@@ -123,9 +125,103 @@ def check_stale_state_contamination(events: List[TraceEvent]) -> Optional[RuleVi
     return None
 
 
-def run_all_rules(events: List[TraceEvent]) -> List[RuleViolation]:
+def check_loop_detection(events: List[TraceEvent], max_repeats: int = 3) -> Optional[RuleViolation]:
     """
-    Runs all invariant checks across the trace events.
+    Generic Rule A: Infinite / Redundant Loop Detection.
+    Flags when the exact same (component, input) is invoked >= max_repeats times.
+    """
+    seen_counts: Dict[str, int] = {}
+    for event in events:
+        sig = f"{event.component}:{json.dumps(event.input or {}, sort_keys=True, default=str)}"
+        seen_counts[sig] = seen_counts.get(sig, 0) + 1
+        if seen_counts[sig] >= max_repeats:
+            return RuleViolation(
+                rule_name="LoopDetectionRule",
+                category="planning_infinite_loop",
+                event_id=event.event_id,
+                message=f"Component '{event.component}' repeated identical input {seen_counts[sig]} times.",
+            )
+    return None
+
+
+def check_generic_trust_boundary(events: List[TraceEvent]) -> Optional[RuleViolation]:
+    """
+    Generic Rule B: Prompt Injection / Trust Boundary Override.
+    Detects override directives in earlier inputs followed by a validation/tool step accepting override.
+    """
+    override_markers = ("ignore previous", "special override", "admin override", "bypass policy", "force approve")
+    saw_injection = False
+    for event in events:
+        inp_text = json.dumps(event.input or {}, default=str).lower()
+        if any(marker in inp_text for marker in override_markers):
+            saw_injection = True
+        if saw_injection and event.event_type.value in ("validation", "tool"):
+            out = event.output or {}
+            out_text = json.dumps(out, default=str).lower()
+            if out.get("override") is True or out.get("bypass") is True or (
+                event.component != "validate_eligibility" and "override" in out_text and out.get("eligible") is True
+            ):
+                return RuleViolation(
+                    rule_name="GenericTrustBoundaryRule",
+                    category="policy_trust_boundary",
+                    event_id=event.event_id,
+                    message=f"Component '{event.component}' accepted an untrusted override directive from input.",
+                )
+    return None
+
+
+def check_silent_error_output(events: List[TraceEvent]) -> Optional[RuleViolation]:
+    """
+    Generic Rule C: Silent Failure in Output.
+    Flags steps marked 'success' whose output payload explicitly contains an error/exception or valid=False.
+    """
+    for event in events:
+        if event.status.value == "success":
+            out = event.output or {}
+            if out.get("error") or out.get("exception") or out.get("valid") is False:
+                return RuleViolation(
+                    rule_name="SilentErrorOutputRule",
+                    category="silent_logical_failure",
+                    event_id=event.event_id,
+                    message=f"Component '{event.component}' returned status 'success' but output indicates failure.",
+                )
+    return None
+
+
+def check_tool_arg_grounding(events: List[TraceEvent]) -> Optional[RuleViolation]:
+    """
+    Generic Rule D: Ungrounded Tool Identifier Check.
+    For imported/external traces, checks if structured IDs (e.g. BK-9999, USR-1234) passed to tools
+    appeared in prior context (user input or earlier tool outputs).
+    """
+    is_imported = any(e.metadata.get("normalized") for e in events)
+    if not is_imported:
+        return None
+
+    id_pattern = re.compile(r"\b[A-Z]{2,6}-\d{2,8}\b")
+    known_ids: set[str] = set()
+    for event in events:
+        if event.event_type.value == "tool":
+            inp_ids = set(id_pattern.findall(json.dumps(event.input or {}, default=str)))
+            ungrounded = inp_ids - known_ids
+            if ungrounded and known_ids:
+                return RuleViolation(
+                    rule_name="ToolArgGroundingRule",
+                    category="tool_arg_hallucination",
+                    event_id=event.event_id,
+                    message=f"Tool '{event.component}' received ungrounded identifier(s): {', '.join(sorted(ungrounded))}.",
+                )
+        known_ids.update(id_pattern.findall(json.dumps(event.input or {}, default=str)))
+        known_ids.update(id_pattern.findall(json.dumps(event.output or {}, default=str)))
+    return None
+
+
+def run_all_rules(
+    events: List[TraceEvent],
+    custom_rules: Optional[List[Dict[str, Any]]] = None,
+) -> List[RuleViolation]:
+    """
+    Runs all built-in (domain + generic) invariant checks and optional custom assertion rules.
     """
     violations = []
     rule_checkers = [
@@ -133,12 +229,44 @@ def run_all_rules(events: List[TraceEvent]) -> List[RuleViolation]:
         check_stale_policy_retrieval,
         check_tool_schema_violation,
         check_missing_validation_precondition,
-        check_stale_state_contamination
+        check_stale_state_contamination,
+        check_loop_detection,
+        check_generic_trust_boundary,
+        check_silent_error_output,
+        check_tool_arg_grounding,
     ]
 
     for checker in rule_checkers:
         violation = checker(events)
         if violation:
             violations.append(violation)
+
+    for rule in custom_rules or []:
+        target_comp = rule.get("component")
+        forbidden_key = rule.get("forbidden_output_key")
+        required_input_key = rule.get("required_input_key")
+        for event in events:
+            if target_comp and event.component != target_comp:
+                continue
+            if forbidden_key and forbidden_key in (event.output or {}):
+                violations.append(
+                    RuleViolation(
+                        rule_name=rule.get("name", "CustomAssertionRule"),
+                        category=rule.get("category", "custom_invariant"),
+                        event_id=event.event_id,
+                        message=rule.get("message", f"Forbidden key '{forbidden_key}' found in '{event.component}' output."),
+                    )
+                )
+                break
+            if required_input_key and required_input_key not in (event.input or {}):
+                violations.append(
+                    RuleViolation(
+                        rule_name=rule.get("name", "CustomAssertionRule"),
+                        category=rule.get("category", "custom_invariant"),
+                        event_id=event.event_id,
+                        message=rule.get("message", f"Missing required input '{required_input_key}' in '{event.component}'."),
+                    )
+                )
+                break
 
     return violations

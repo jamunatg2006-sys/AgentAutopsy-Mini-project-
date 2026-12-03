@@ -72,6 +72,19 @@ class TraceEvent(BaseModel):
     # Timestamp when the event happened (ISO format)
     timestamp: datetime = Field(default_factory=_utc_now, description="UTC timestamp of the event")
 
+    # Observability: Model, Token & Cost Profiling
+    model_name: Optional[str] = Field(None, description="LLM model identifier (e.g., gemini-2.5-flash, gpt-4o)")
+    tokens_in: Optional[int] = Field(None, description="Input/prompt token count for model calls")
+    tokens_out: Optional[int] = Field(None, description="Output/completion token count for model calls")
+    cost_usd: Optional[float] = Field(None, description="Estimated USD cost for this step")
+
+    # Code-Level Correlation
+    source_file: Optional[str] = Field(None, description="Source file path that emitted or owns this step")
+    line_number: Optional[int] = Field(None, description="Source line number for code correlation")
+
+    # Context & Memory State Diff
+    memory_diff: Optional[Dict[str, Any]] = Field(None, description="State/memory keys added, modified, or removed in this step")
+
     # Extra metadata (schema version, mock flag, tags)
     metadata: Dict[str, Any] = Field(
         default_factory=lambda: {"schema_version": "1.0", "mocked": True},

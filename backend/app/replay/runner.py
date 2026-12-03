@@ -81,7 +81,11 @@ class ReplayRunner:
         target_component = target_event.component if target_event else ""
 
         for re in replay_events:
-            self.safety_guard.assert_mock_tool(re.component, is_mocked=re.metadata.get("mocked", True))
+            self.safety_guard.assert_mock_tool(
+                re.component,
+                is_mocked=re.metadata.get("mocked", True),
+                is_normalized=bool(re.metadata.get("normalized", False)),
+            )
 
         if target_component == "validate_eligibility":
             new_eligibility = intervention.replacement_payload.get("eligible", False)
@@ -140,6 +144,34 @@ class ReplayRunner:
                         "delivered": True,
                         "message": "Refund execution was blocked pending eligibility validation.",
                     }
+
+        elif target_event is not None:
+            # Generic downstream propagation for external/imported agent traces
+            target_seq = target_event.sequence
+            payload = intervention.replacement_payload or {}
+            blocks_downstream = (
+                payload.get("eligible") is False
+                or payload.get("allowed") is False
+                or payload.get("valid") is False
+                or payload.get("blocked") is True
+                or intervention.type == "skip_step"
+            )
+            clears_error = "error" not in payload and (payload.get("valid") is True or payload.get("success") is True)
+            for re in replay_events:
+                if re.sequence <= target_seq:
+                    continue
+                if blocks_downstream and re.event_type.value == "tool":
+                    re.status = EventStatus.SKIPPED
+                    re.error_details = None
+                    re.output = {
+                        **(re.output or {}),
+                        "skipped_by_replay": True,
+                        "reason": f"Blocked by counterfactual intervention on {target_component}",
+                    }
+                elif clears_error and re.status == EventStatus.FAILURE:
+                    re.status = EventStatus.SUCCESS
+                    re.error_details = None
+                    re.output = {**(re.output or {}), "resolved_by_replay": True}
 
     def execute_replay(
         self,

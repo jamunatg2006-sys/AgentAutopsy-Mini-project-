@@ -38,7 +38,15 @@ async def connect_db() -> None:
     try:
         from motor.motor_asyncio import AsyncIOMotorClient
 
-        _client = AsyncIOMotorClient(settings.MONGODB_URI, serverSelectionTimeoutMS=1500)
+        client_kwargs = {"serverSelectionTimeoutMS": 5000 if settings.MONGODB_URI.startswith("mongodb+srv://") else 1500}
+        if settings.MONGODB_URI.startswith("mongodb+srv://"):
+            try:
+                import certifi
+                client_kwargs["tlsCAFile"] = certifi.where()
+            except ImportError:
+                pass
+
+        _client = AsyncIOMotorClient(settings.MONGODB_URI, **client_kwargs)
         await _client.admin.command("ping")
         _db = _client[settings.db_name]
         await _ensure_indexes(_db)

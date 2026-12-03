@@ -5,7 +5,7 @@ through the real LangGraph agent + Outcome Evaluator.
 """
 
 import uuid
-from typing import List
+from typing import List, Optional, Dict, Any
 
 from backend.app.agents.fixtures import BENCHMARK_SCENARIOS
 from backend.app.agents.support_agent import run_benchmark_scenario
@@ -15,26 +15,38 @@ from backend.app.evaluation.metrics import (
     calculate_break_rate,
     determine_status_change,
 )
+from backend.app.replay.runner import ReplayRunner
 from backend.app.schemas.evaluation import (
     ProposedFix,
     RegressionEvaluationReport,
     ScenarioResult,
 )
 from backend.app.schemas.event import TraceEvent
+from backend.app.schemas.experiment import InterventionSpec
 from backend.app.schemas.run import AgentRun
+from backend.app.tracing.normalizer import normalize_trace
 
 
 class RegressionRunner:
-    """Runs automated evaluation of candidate fixes across the 10-scenario suite."""
+    """Runs automated evaluation of candidate fixes across benchmark + custom scenarios."""
 
-    def evaluate_fix(self, fix: ProposedFix) -> RegressionEvaluationReport:
+    def evaluate_fix(
+        self,
+        fix: ProposedFix,
+        extra_scenarios: Optional[List[Dict[str, Any]]] = None,
+    ) -> RegressionEvaluationReport:
         """
-        Execute the proposed fix across F01-F05 and P01-P05 and compute rescue/break rates.
+        Execute the proposed fix across F01-F05, P01-P05, and any user-supplied scenarios.
         A fix is never marked successful solely on an LLM recommendation.
         """
         scenario_results: List[ScenarioResult] = []
-        total_failing = sum(1 for sid in BENCHMARK_SCENARIOS if sid.startswith("F"))
-        total_passing = sum(1 for sid in BENCHMARK_SCENARIOS if sid.startswith("P"))
+        custom_list = extra_scenarios or []
+        total_failing = sum(1 for sid in BENCHMARK_SCENARIOS if sid.startswith("F")) + sum(
+            1 for s in custom_list if s.get("expected_verdict", "FAIL") == "FAIL"
+        )
+        total_passing = sum(1 for sid in BENCHMARK_SCENARIOS if sid.startswith("P")) + sum(
+            1 for s in custom_list if s.get("expected_verdict") == "PASS"
+        )
 
         rescued_count = 0
         broken_count = 0
@@ -75,6 +87,47 @@ class RegressionRunner:
                 )
             )
 
+        # Evaluate any dynamic / user-supplied scenarios via ReplayRunner
+        replay_runner = ReplayRunner()
+        for custom in custom_list:
+            c_id = custom["scenario_id"]
+            c_baseline = custom.get("baseline_verdict", "FAIL")
+            raw_evts = custom.get("events", [])
+            if raw_evts and isinstance(raw_evts[0], dict) and "event_id" not in raw_evts[0]:
+                c_events = normalize_trace(raw_evts, run_id=custom.get("run_id", f"custom_{c_id}"))
+            else:
+                c_events = [TraceEvent(**e) if isinstance(e, dict) else e for e in raw_evts]
+            c_run = AgentRun(
+                run_id=custom.get("run_id", f"custom_{c_id}"),
+                scenario_id=c_id,
+                input_summary=custom.get("name", c_id),
+                total_events=len(c_events),
+            )
+            intervention_spec = fix.patch_details.get("intervention")
+            if intervention_spec and c_events:
+                spec = InterventionSpec(**intervention_spec) if isinstance(intervention_spec, dict) else intervention_spec
+                exp, _, _ = replay_runner.execute_replay(c_run, c_events, spec, repetitions=1)
+                c_post = exp.replay_verdict
+            else:
+                c_post = evaluate_run_outcome(c_run, c_events).verdict
+
+            c_change = determine_status_change(c_baseline, c_post)
+            if c_change == "rescued":
+                rescued_count += 1
+            elif c_change == "broken":
+                broken_count += 1
+
+            scenario_results.append(
+                ScenarioResult(
+                    scenario_id=c_id,
+                    scenario_name=custom.get("name", c_id),
+                    expected_verdict=custom.get("expected_verdict", "FAIL"),
+                    baseline_verdict=c_baseline,
+                    post_fix_verdict=c_post,
+                    status_change=c_change,
+                )
+            )
+
         rescue_rate = calculate_rescue_rate(rescued_count, total_failing)
         break_rate = calculate_break_rate(broken_count, total_passing)
         verdict = "ACCEPTED" if broken_count == 0 and rescued_count > 0 else "REJECTED"
@@ -83,7 +136,7 @@ class RegressionRunner:
             evaluation_id=f"eval_{uuid.uuid4().hex[:8]}",
             fix_id=fix.fix_id,
             fix_description=fix.description,
-            total_scenarios_tested=len(BENCHMARK_SCENARIOS),
+            total_scenarios_tested=len(BENCHMARK_SCENARIOS) + len(custom_list),
             rescue_rate=rescue_rate,
             break_rate=break_rate,
             rescued_count=rescued_count,

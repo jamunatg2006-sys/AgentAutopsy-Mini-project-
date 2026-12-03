@@ -43,6 +43,19 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+@app.get("/api")
+async def root():
+    """Root endpoint providing API service info and quick links."""
+    return {
+        "service": "Agent Autopsy API",
+        "status": "ok",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
 @app.get("/health")
 async def health():
     """

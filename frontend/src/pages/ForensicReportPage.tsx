@@ -63,9 +63,9 @@ export const ForensicReportPage: React.FC<ForensicReportPageProps> = ({ run, onE
             <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
               Autopsy Report
             </h1>
-            <Badge variant="yellow">
-              CASE #{(run.scenario_id || run.run_id.slice(-6)).toUpperCase()}
-            </Badge>
+            {run.scenario_id && (
+              <Badge variant="yellow">SCENARIO {run.scenario_id.toUpperCase()}</Badge>
+            )}
             <Badge variant="inconclusive">
               AGENT: {run.agent_name || 'Unnamed agent'}
             </Badge>

@@ -99,9 +99,9 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
             <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
               Root Cause Workbench
             </h1>
-            <Badge variant="yellow">
-              CASE #{(run.scenario_id || run.run_id.slice(-6)).toUpperCase()}
-            </Badge>
+            {run.scenario_id && (
+              <Badge variant="yellow">SCENARIO {run.scenario_id.toUpperCase()}</Badge>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#888888] mt-1">
             <span>

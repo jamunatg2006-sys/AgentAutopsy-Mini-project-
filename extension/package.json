@@ -2,7 +2,7 @@
   "name": "agent-autopsy-verifier",
   "displayName": "Agent Autopsy — Coding Agent Verifier",
   "description": "Don't trust the completion message. Capture edits, snapshot workspace state, and verify AI coding agent claims.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "agent-autopsy",
   "engines": {
     "vscode": "^1.93.0"
@@ -81,8 +81,40 @@
       {
         "command": "autopsy.sendToWeb",
         "title": "Agent Autopsy: Send Session to Web Workbench"
+      },
+      {
+        "command": "autopsy.diagnoseSetup",
+        "title": "Agent Autopsy: Diagnose setup"
       }
     ],
+    "configuration": {
+      "title": "Agent Autopsy",
+      "properties": {
+        "agentAutopsy.customCheckCommands": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Custom check commands to run during verification."
+        },
+        "agentAutopsy.ignorePatterns": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Extra glob/path patterns to exclude from shadow snapshots."
+        },
+        "agentAutopsy.checkTimeoutMs": {
+          "type": "number",
+          "default": 60000,
+          "description": "Timeout in milliseconds for each verification check command."
+        },
+        "agentAutopsy.envAllowlist": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Relative paths of .env files explicitly allowed to be copied into temporary verification snapshots."
+        }
+      }
+    },
     "keybindings": [
       {
         "command": "autopsy.openPanel",

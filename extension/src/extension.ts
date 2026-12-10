@@ -7,6 +7,7 @@ import { startCapture, runAndRecordCommand } from './capture';
 import {
   loadChecksContract,
   detectProjectChecks,
+  detectLanguages,
   saveChecksContract,
   approveChecksRun,
   runCheckInTempSnapshot,
@@ -32,30 +33,76 @@ let activePanel: vscode.WebviewPanel | undefined;
 let lastVerification: VerificationState | undefined;
 let currentTab: 'claims' | 'timeline' | 'report' | 'risk' = 'timeline';
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (!root) {
-    return;
-  }
+function getSettings() {
+  const cfg = vscode.workspace.getConfiguration('agentAutopsy');
+  return {
+    customCheckCommands: cfg.get<string[]>('customCheckCommands', []),
+    ignorePatterns: cfg.get<string[]>('ignorePatterns', []),
+    checkTimeoutMs: cfg.get<number>('checkTimeoutMs', 60000),
+    envAllowlist: cfg.get<string[]>('envAllowlist', []),
+  };
+}
 
-  const shadow = new ShadowRepo(root);
-  const store = new EventStore(root);
+function resolveWorkspaceRoot(): string | undefined {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) {
+    return undefined;
+  }
+  const activeUri = vscode.window.activeTextEditor?.document.uri;
+  if (activeUri) {
+    const owning = vscode.workspace.getWorkspaceFolder(activeUri);
+    if (owning) return owning.uri.fsPath;
+  }
+  return folders[0].uri.fsPath;
+}
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const output = vscode.window.createOutputChannel('Agent Autopsy');
   context.subscriptions.push(output);
 
-  // Initialize shadow repo in background so activate() returns immediately (<10ms)
-  void (async () => {
-    try {
-      await shadow.init();
-      if (!store.getSession().baseline_snapshot) {
-        const baseSha = await shadow.snapshot('baseline');
-        store.setBaselineSnapshot(baseSha);
-      }
-    } catch (err) {
-      const details = err instanceof Error ? err.message : String(err);
-      output.appendLine(`[Agent Autopsy] Failed to initialize shadow snapshots: ${details}`);
+  const root = resolveWorkspaceRoot();
+  if (!root) {
+    // Register safe no-folder command handler so commands never crash when no workspace is open
+    context.subscriptions.push(
+      vscode.commands.registerCommand('autopsy.openPanel', () => {
+        vscode.window.showInformationMessage('Open a workspace folder to use Agent Autopsy.');
+      }),
+      vscode.commands.registerCommand('autopsy.diagnoseSetup', () => {
+        output.appendLine('[Diagnose setup] No workspace folder open.');
+        output.show(true);
+        vscode.window.showInformationMessage('Open a workspace folder to diagnose Agent Autopsy setup.');
+      })
+    );
+    return;
+  }
+
+  const settings = getSettings();
+  const shadow = new ShadowRepo(root);
+  shadow.configure({
+    ignorePatterns: settings.ignorePatterns,
+    envAllowlist: settings.envAllowlist,
+  });
+  const store = new EventStore(root);
+
+  const initCaptureAndSnapshots = () => {
+    if (!vscode.workspace.isTrusted) {
+      output.appendLine('[Agent Autopsy] Restricted Mode: skipping capture and shadow snapshots until workspace is trusted.');
+      return;
     }
-  })();
+    void (async () => {
+      try {
+        await shadow.init();
+        if (!store.getSession().baseline_snapshot) {
+          const baseSha = await shadow.snapshot('baseline');
+          store.setBaselineSnapshot(baseSha);
+        }
+      } catch (err) {
+        const details = err instanceof Error ? err.message : String(err);
+        output.appendLine(`[Agent Autopsy] Snapshot notice: ${details}`);
+      }
+    })();
+    startCapture(context, store, shadow, () => refreshUi());
+  };
 
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = 'autopsy.openPanel';
@@ -77,7 +124,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   statusBar.show();
   context.subscriptions.push(statusBar);
 
-  startCapture(context, store, shadow, refreshUi);
+  initCaptureAndSnapshots();
+  context.subscriptions.push(
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      output.appendLine('[Agent Autopsy] Workspace trusted — enabling capture & snapshots.');
+      initCaptureAndSnapshots();
+    })
+  );
 
   const openPanelCmd = vscode.commands.registerCommand('autopsy.openPanel', () => {
     if (activePanel) {
@@ -170,9 +223,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
 
   const verifyCmd = vscode.commands.registerCommand('autopsy.verify', async () => {
-    const contract = loadChecksContract(root);
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage('Agent Autopsy runs nothing in Restricted Mode. Trust this workspace first.');
+      return;
+    }
+
+    const activeCfg = getSettings();
+    shadow.configure({
+      ignorePatterns: activeCfg.ignorePatterns,
+      envAllowlist: activeCfg.envAllowlist,
+    });
+
+    const contract = loadChecksContract(root, activeCfg.customCheckCommands);
     if (contract.requirements.length === 0) {
-      vscode.window.showWarningMessage('No requirements found in .autopsy/checks.json');
+      vscode.window.showWarningMessage(
+        'NOT_VERIFIED: no checks found. Click Auto-Detect Checks or Upload checks.json.'
+      );
       return;
     }
 
@@ -188,7 +254,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         cancellable: false,
       },
       async () => {
-        const latestSha = await shadow.snapshot('verify-head');
+        let latestSha = '';
+        try {
+          latestSha = await shadow.snapshot('verify-head');
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          output.appendLine(`[Agent Autopsy] Snapshot failed: ${msg}`);
+          vscode.window.showErrorMessage(`Snapshot failed: ${msg}`);
+          return;
+        }
         const session = store.getSession();
         const baseSha = session.baseline_snapshot || latestSha;
         const fullDiff = await shadow.diff(baseSha, latestSha);
@@ -211,7 +285,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
         const resultsByReq = new Map<string, CheckResult>();
         for (const req of contract.requirements) {
-          const res = await runCheckInTempSnapshot(shadow, latestSha, req.cmd);
+          const res = await runCheckInTempSnapshot(shadow, latestSha, req.cmd, {
+            timeoutMs: activeCfg.checkTimeoutMs,
+            envAllowlist: activeCfg.envAllowlist,
+          });
+          output.appendLine(`[Check ${req.id}] exit=${res.exitCode} passed=${res.passed} couldNotRun=${Boolean(res.couldNotRun)}`);
           resultsByReq.set(req.id, res);
         }
 
@@ -229,11 +307,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             verdict: v,
             evidenceLevel: req?.level || (res ? 'checks-ran' : 'no-check'),
             output: res?.output,
+            envReason: res?.envReason,
           };
         });
 
         let bisect: BisectOutcome | undefined;
-        const firstFailedReq = contract.requirements.find((r) => !resultsByReq.get(r.id)?.passed);
+        // Only bisect true FAIL results — never bisect environment COULD_NOT_RUN errors
+        const firstFailedReq = contract.requirements.find((r) => {
+          const res = resultsByReq.get(r.id);
+          return res && !res.passed && !res.couldNotRun;
+        });
         if (firstFailedReq) {
           const snaps: string[] = [];
           if (session.baseline_snapshot) {
@@ -247,7 +330,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           if (!snaps.includes(latestSha)) {
             snaps.push(latestSha);
           }
-          bisect = await findBreakingStep(shadow, snaps, firstFailedReq.cmd);
+          bisect = await findBreakingStep(shadow, snaps, firstFailedReq.cmd, {
+            timeoutMs: activeCfg.checkTimeoutMs,
+            envAllowlist: activeCfg.envAllowlist,
+          });
         }
 
         const score = honestyScore(verdicts.map((v) => v.verdict));
@@ -257,6 +343,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           verifiedCount: verdicts.filter((v) => v.verdict === 'PASS').length,
           failedCount: verdicts.filter((v) => v.verdict === 'FAIL' || v.verdict === 'TAMPERED').length,
           unverifiedCount: verdicts.filter((v) => v.verdict === 'NOT_VERIFIED').length,
+          couldNotRunCount: verdicts.filter((v) => v.verdict === 'COULD_NOT_RUN').length,
           verdicts,
           tamperFlags,
           bisect,
@@ -427,6 +514,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   });
 
+  const diagnoseSetupCmd = vscode.commands.registerCommand('autopsy.diagnoseSetup', async () => {
+    const activeCfg = getSettings();
+    const langs = detectLanguages(root);
+    const contract = loadChecksContract(root, activeCfg.customCheckCommands);
+    const gitOk = await ShadowRepo.isGitInstalled();
+    const hasDotGit = fs.existsSync(path.join(root, '.git'));
+    const snapCount = await shadow.getSnapshotCount();
+
+    const lines = [
+      '=== Agent Autopsy: Setup Doctor ===',
+      `Workspace: ${root}`,
+      `Workspace Trusted: ${vscode.workspace.isTrusted ? 'YES' : 'NO (Restricted Mode)'}`,
+      `Git Binary Available: ${gitOk ? 'YES' : 'NO (missing git on PATH)'}`,
+      `Project .git Repo: ${hasDotGit ? 'Present (.autopsy/ excluded cleanly)' : 'None (shadow snapshots still work)'}`,
+      `Shadow Snapshots Recorded: ${snapCount}`,
+      `Languages Detected: ${langs.length ? langs.join(', ') : 'None detected'}`,
+      `Checks Configured: ${contract.requirements.length ? contract.requirements.map((r) => `${r.id} (${r.cmd})`).join('; ') : 'NOT_VERIFIED: no checks found'}`,
+      `Timeout Setting: ${activeCfg.checkTimeoutMs} ms`,
+      `Env Allowlist: ${activeCfg.envAllowlist.length ? activeCfg.envAllowlist.join(', ') : '(none — .env protected)'}`,
+    ];
+    output.clear();
+    lines.forEach((l) => output.appendLine(l));
+    output.show(true);
+    vscode.window.showInformationMessage(
+      `Setup Doctor: ${langs.length} language(s), ${contract.requirements.length} check(s), ${snapCount} snapshot(s). See Output -> Agent Autopsy.`
+    );
+  });
+
   context.subscriptions.push(
     openPanelCmd,
     startSessionCmd,
@@ -439,7 +554,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     loadDemoSessionCmd,
     initChecksCmd,
     uploadChecksCmd,
-    sendToWebCmd
+    sendToWebCmd,
+    diagnoseSetupCmd
   );
 
   const actionsProvider: vscode.TreeDataProvider<{ label: string; command: string; icon: string }> = {

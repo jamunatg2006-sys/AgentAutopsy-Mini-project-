@@ -114,8 +114,12 @@ export function renderCaseFileHtml(
   const stampLabel =
     !verification || verification.verdicts.length === 0
       ? 'NO CLAIMS FOUND'
+      : verification.couldNotRunCount > 0 && verification.failedCount === 0 && verification.verifiedCount === 0
+      ? 'COULD NOT RUN'
       : verification.failedCount > 0 || verification.tamperFlags.length > 0
       ? 'MISLEADING'
+      : verification.couldNotRunCount > 0
+      ? 'PARTIAL (ENV BLOCKED)'
       : 'VERIFIED';
   const stampCls =
     stampLabel === 'VERIFIED' ? 'pass' : stampLabel === 'MISLEADING' ? 'fail' : 'warn';
@@ -131,6 +135,7 @@ export function renderCaseFileHtml(
         <div class="counts">
           <span class="pill pass">${verification.verifiedCount} PASS</span>
           <span class="pill fail">${verification.failedCount} FAIL</span>
+          <span class="pill warn">${verification.couldNotRunCount || 0} COULD NOT RUN</span>
           <span class="pill warn">${verification.unverifiedCount} NOT VERIFIED</span>
           <button class="btn" onclick="send('copyRepairBrief')">Copy Fix Prompt</button>
           <button class="btn primary" onclick="send('verify')">Re-verify</button>
@@ -187,10 +192,10 @@ export function renderCaseFileHtml(
               </div>
               <div class="split-right">
                 <div class="row-top">
-                  <span class="pill ${cls}">${escapeHtml(v.verdict)}</span>
+                  <span class="pill ${cls}">${escapeHtml(v.verdict.replace(/_/g, ' '))}</span>
                   <span class="chip">${escapeHtml(v.evidenceLevel)}</span>
                 </div>
-                <div class="sub">${v.reqText ? `Check ${escapeHtml(v.reqId || '')}: ${escapeHtml(v.reqText)}` : 'No matching check in .autopsy/checks.json'}</div>
+                <div class="sub">${v.envReason ? `Environment issue: ${escapeHtml(v.envReason)}` : v.reqText ? `Check ${escapeHtml(v.reqId || '')}: ${escapeHtml(v.reqText)}` : 'No matching check in .autopsy/checks.json'}</div>
                 ${v.output ? `<pre>${escapeHtml(v.output.slice(-500))}</pre>` : ''}
               </div>
             </div>

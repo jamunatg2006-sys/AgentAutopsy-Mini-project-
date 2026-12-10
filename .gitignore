@@ -15,10 +15,13 @@ ENV/
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+extension/node_modules/
+extension/out/
 node_modules/
 dist/
 *.log
 npm-debug.log*
+.autopsy/
 
 # IDE / OS
 .vscode/
@@ -28,3 +31,11 @@ Thumbs.db
 
 # Generated PDFs
 *.pdf
+
+# VS Code Extension build & runtime artifacts
+*.vsix
+extension/node_modules/
+extension/out/
+demo-project/.autopsy/shadow.git/
+demo-project/.autopsy/session.json
+demo-project/.autopsy/receipt_*

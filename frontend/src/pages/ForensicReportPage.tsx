@@ -58,10 +58,18 @@ export const ForensicReportPage: React.FC<ForensicReportPageProps> = ({ run, onE
     <div className="h-full overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#0A0A0A]">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#2D2D2D] pb-4 print:hidden">
         <div>
-          <SectionLabel index="08" label="FORENSIC DOSSIER" className="mb-1" />
-          <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
-            Autopsy Report
-          </h1>
+          <SectionLabel index="08" label="FORENSIC CASE DOSSIER" className="mb-1" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
+              Autopsy Report
+            </h1>
+            <Badge variant="yellow">
+              CASE #{(run.scenario_id || run.run_id.slice(-6)).toUpperCase()}
+            </Badge>
+            <Badge variant="inconclusive">
+              AGENT: {run.agent_name || 'Unnamed agent'}
+            </Badge>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => window.print()} disabled={!report}>

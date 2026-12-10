@@ -1,3 +1,13 @@
 npm run dev
  cd "D:\AgentAutopsy(MINI Project)"
 >> python -m uvicorn backend.app.main:app --port 8000
+
+node .autopsy/checks/start.js
+node .autopsy/checks/login.js
+
+ code --install-extension "D:\AgentAutopsy(MINI Project)\extension\agent-autopsy-verifier-0.1.0.vsix"
+
+ To verify their own project, they just add a .autopsy/checks.json file in their project root listing their real test/health commands (e.g. npm test, pytest, node check.js), and Agent Autopsy will capture edits, bisect regressions, flag risky commands, and verify claims against their checks automatically.
+
+
+ code --install-extension "agent-autopsy-verifier-0.1.2.vsix"

@@ -54,7 +54,10 @@ export const ReplayLabDiff: React.FC<ReplayLabDiffProps> = ({
   useEffect(() => {
     setExperiment(null);
     setDecision(null);
-    if (initialIntervention) {
+    const hasInitialTarget =
+      initialIntervention &&
+      baselineEvents.some((e) => e.event_id === initialIntervention.target_event_id);
+    if (hasInitialTarget && initialIntervention) {
       setTargetEventId(initialIntervention.target_event_id);
       setInterventionType(initialIntervention.type);
       setPayloadText(JSON.stringify(initialIntervention.replacement_payload, null, 2));

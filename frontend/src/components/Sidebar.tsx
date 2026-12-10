@@ -9,6 +9,7 @@ import {
   FlaskConical,
   ShieldCheck,
   FileText,
+  BarChart3,
   X,
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/app/replay', label: 'Replay Lab', code: '06', icon: FlaskConical },
   { to: '/app/regression', label: 'Validation', code: '07', icon: ShieldCheck },
   { to: '/app/reports', label: 'Reports', code: '08', icon: FileText },
+  { to: '/app/benchmark', label: 'Benchmark', code: '09', icon: BarChart3 },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {

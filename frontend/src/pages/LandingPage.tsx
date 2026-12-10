@@ -103,10 +103,10 @@ export const LandingPage: React.FC = () => {
 
           <h1
             className="font-display font-bold uppercase tracking-tight text-[#F5F5F0]"
-            style={{ fontSize: 'clamp(2.5rem, 6vw, 4.75rem)', lineHeight: 0.98 }}
+            style={{ fontSize: 'clamp(2.25rem, 5.2vw, 4.25rem)', lineHeight: 1.02 }}
           >
-            <GlitchText text="FIND WHY AI AGENTS FAIL." />
-            <span className="block text-[#FFD600] mt-2">PROVE THE FIX SAFELY.</span>
+            <GlitchText text="AI AGENTS SAY 'DONE' WHEN THEY AREN'T." />
+            <span className="block text-[#FFD600] mt-2">AUTOPSY CHECKS.</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#888888] max-w-2xl leading-relaxed">

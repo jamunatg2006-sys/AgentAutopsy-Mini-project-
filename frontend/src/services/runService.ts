@@ -92,6 +92,7 @@ export async function launchScenarioRun(scenarioId: string): Promise<AgentRun> {
 export async function importTraceRun(payload: {
   agent_name?: string;
   input_summary?: string;
+  final_message?: string;
   trace_data: unknown;
 }): Promise<{ run: AgentRun; normalization_report: Record<string, any> }> {
   if (USE_MOCKS) {
@@ -100,6 +101,16 @@ export async function importTraceRun(payload: {
   return request('/runs/import', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function renameRunAgent(runId: string, agentName: string): Promise<AgentRun> {
+  if (USE_MOCKS) {
+    throw new Error('Rename API requires live backend (VITE_USE_MOCKS=false).');
+  }
+  return request<AgentRun>(`/runs/${encodeURIComponent(runId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ agent_name: agentName }),
   });
 }
 

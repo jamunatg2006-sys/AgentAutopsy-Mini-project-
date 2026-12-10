@@ -14,6 +14,7 @@ import { AutopsyWorkspace } from './features/autopsy/AutopsyWorkspace';
 import { ReplayLabDiff } from './features/replay/ReplayLabDiff';
 import { RegressionMatrix } from './features/regression/RegressionMatrix';
 import { ForensicReportPage } from './pages/ForensicReportPage';
+import { BenchmarkPage } from './pages/BenchmarkPage';
 
 import {
   fetchRuns,
@@ -239,6 +240,9 @@ function WorkbenchShell() {
                     navigate('/app/timeline');
                   }}
                   onTestIntervention={handleTestCandidateIntervention}
+                  onRunRenamed={(updated) => {
+                    setRuns((prev) => prev.map((r) => (r.run_id === updated.run_id ? updated : r)));
+                  }}
                 />
               }
             />
@@ -258,6 +262,7 @@ function WorkbenchShell() {
                     );
                   }}
                   onAcceptReplayRun={(replayRunId) => {
+                    setPendingIntervention(null);
                     setActiveRunId(replayRunId);
                     pushToast(`Active run switched to ${replayRunId}`, 'success');
                   }}
@@ -278,6 +283,7 @@ function WorkbenchShell() {
                 />
               }
             />
+            <Route path="benchmark" element={<BenchmarkPage />} />
           </Routes>
         </main>
       </div>

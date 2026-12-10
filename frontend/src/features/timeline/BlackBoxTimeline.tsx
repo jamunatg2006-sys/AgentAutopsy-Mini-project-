@@ -77,6 +77,44 @@ export const BlackBoxTimeline: React.FC<BlackBoxTimelineProps> = ({
           )}
         </div>
 
+        {/* Heartbeat Bisect Strip */}
+        <div className="border-2 border-[#2D2D2D] bg-[#111111] p-3">
+          <div className="font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888] mb-2">
+            Heartbeat Timeline — click any step to inspect snapshot &amp; error
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {events.map((evt, idx) => {
+              const isFail = evt.status === 'failure';
+              const isWarn = evt.status === 'warning';
+              const isSel = activeEvent?.event_id === evt.event_id;
+              return (
+                <React.Fragment key={evt.event_id}>
+                  <button
+                    type="button"
+                    onClick={() => handlePick(evt.event_id)}
+                    className={`shrink-0 px-2.5 py-1.5 border font-mono text-[11px] cursor-pointer transition-colors ${
+                      isSel
+                        ? 'border-[#FFD600] bg-[#1F1F12] text-[#FFD600]'
+                        : isFail
+                        ? 'border-[#EF4444] bg-[#241111] text-[#EF4444]'
+                        : isWarn
+                        ? 'border-[#FF6B35] bg-[#241811] text-[#FF6B35]'
+                        : 'border-[#22C55E]/60 bg-[#102016] text-[#22C55E]'
+                    }`}
+                  >
+                    #{evt.sequence} {evt.component}
+                  </button>
+                  {idx < events.length - 1 && (
+                    <span className={`font-mono text-xs ${isFail ? 'text-[#EF4444]' : 'text-[#444]'}`}>
+                      {isFail ? '──✕──' : '────'}
+                    </span>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="space-y-2">
           {events.map((evt) => {
             const isSelected = activeEvent?.event_id === evt.event_id;

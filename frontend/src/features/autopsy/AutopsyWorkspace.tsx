@@ -1,8 +1,9 @@
-import React from 'react';
-import { FlaskConical, Play, Link as LinkIcon } from 'lucide-react';
+import React, { useState } from 'react';
+import { FlaskConical, Play, Link as LinkIcon, Pencil, Check, Copy, Download } from 'lucide-react';
 import { AgentRun } from '../../types/run';
 import { AutopsyDiagnosis, DiagnosisCandidate } from '../../types/diagnosis';
 import { Badge, Button, Panel, SectionLabel, EmptyState, Skeleton } from '../../components/ui';
+import { renameRunAgent } from '../../services/runService';
 
 interface AutopsyWorkspaceProps {
   run: AgentRun | null;
@@ -12,6 +13,7 @@ interface AutopsyWorkspaceProps {
   onRunAutopsy: () => void;
   onSelectEventForEvidence: (eventId: string) => void;
   onTestIntervention: (candidate: DiagnosisCandidate) => void;
+  onRunRenamed?: (updated: AgentRun) => void;
 }
 
 export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
@@ -22,7 +24,13 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
   onRunAutopsy,
   onSelectEventForEvidence,
   onTestIntervention,
+  onRunRenamed,
 }) => {
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [copiedFixPrompt, setCopiedFixPrompt] = useState(false);
+  const [plainEnglish, setPlainEnglish] = useState(false);
+
   if (!run) {
     return (
       <div className="p-6">
@@ -34,23 +42,125 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
     );
   }
 
+  const handleSaveName = async () => {
+    const trimmed = draftName.trim();
+    if (!trimmed) {
+      setEditingName(false);
+      return;
+    }
+    try {
+      const updated = await renameRunAgent(run.run_id, trimmed);
+      onRunRenamed?.(updated);
+    } finally {
+      setEditingName(false);
+    }
+  };
+
+  const handleCopyFixPrompt = async () => {
+    if (!diagnosis) return;
+    const items = (diagnosis.candidates || []).slice(0, 3).map(
+      (c) => `- ${c.category} (${c.candidate_step_id}): ${c.causal_hypothesis}`
+    );
+    const promptText = [
+      'The task is not complete. Independent checks found:',
+      ...(items.length > 0 ? items : [`- ${diagnosis.summary}`]),
+      '',
+      'Fix only what is needed, then re-run the failing check(s).',
+      'Do not edit, delete, or skip tests.',
+    ].join('\n');
+    await navigator.clipboard.writeText(promptText);
+    setCopiedFixPrompt(true);
+    setTimeout(() => setCopiedFixPrompt(false), 2500);
+  };
+
+  const handleExportReceipt = () => {
+    const md = [
+      '# Agent Autopsy — Verification Receipt',
+      `- Run: ${run.run_id}`,
+      `- Agent: ${run.agent_name || 'Unnamed agent'}`,
+      `- Verdict: ${diagnosis?.verdict || (run.failure_detected ? 'FAIL' : 'PASS')}`,
+      diagnosis?.summary ? `\n## Summary\n${diagnosis.summary}` : '',
+    ].join('\n');
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt_${run.run_id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#0A0A0A]">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-[#2D2D2D] pb-4">
         <div>
-          <SectionLabel index="05" label="AUTOPSY INVESTIGATION" className="mb-1" />
-          <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
-            Root Cause Workbench
-          </h1>
-          <div className="font-mono text-xs text-[#888888] mt-1">
-            RUN: <span className="text-[#FFD600]">{run.run_id}</span>
+          <SectionLabel index="05" label="AUTOPSY CASE FILE" className="mb-1" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase">
+              Root Cause Workbench
+            </h1>
+            <Badge variant="yellow">
+              CASE #{(run.scenario_id || run.run_id.slice(-6)).toUpperCase()}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#888888] mt-1">
+            <span>
+              RUN: <span className="text-[#FFD600]">{run.run_id}</span>
+            </span>
+            <span>•</span>
+            {editingName ? (
+              <span className="inline-flex items-center gap-1.5">
+                <input
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSaveName()}
+                  className="bg-[#141414] border border-[#FFD600] px-2 py-0.5 text-xs text-[#F5F5F0]"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveName}
+                  className="text-[#22C55E] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" /> Save
+                </button>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                AGENT: <span className="text-[#F5F5F0]">{run.agent_name || 'Unnamed agent'}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftName(run.agent_name || '');
+                    setEditingName(true);
+                  }}
+                  title="Rename agent"
+                  className="text-[#888888] hover:text-[#FFD600] cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              </span>
+            )}
           </div>
         </div>
 
-        <Button onClick={onRunAutopsy} disabled={loading}>
-          <Play className="w-3.5 h-3.5" />
-          {loading ? 'Analyzing...' : diagnosis ? 'Re-Run Autopsy' : 'Run Autopsy'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {diagnosis && (
+            <>
+              <Button variant="secondary" size="sm" onClick={handleCopyFixPrompt}>
+                <Copy className="w-3.5 h-3.5" />
+                {copiedFixPrompt ? 'Copied Fix Prompt!' : 'Copy Fix Prompt'}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleExportReceipt}>
+                <Download className="w-3.5 h-3.5" /> Export Receipt
+              </Button>
+            </>
+          )}
+          <Button onClick={onRunAutopsy} disabled={loading}>
+            <Play className="w-3.5 h-3.5" />
+            {loading ? 'Analyzing...' : diagnosis ? 'Re-verify' : 'Run Autopsy'}
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -79,28 +189,53 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
           {/* Executive Verdict */}
           <Panel accent={diagnosis.verdict === 'FAIL' ? 'orange' : diagnosis.verdict === 'PASS' ? 'pass' : 'none'}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={diagnosis.verdict === 'FAIL' ? 'fail' : diagnosis.verdict === 'PASS' ? 'pass' : 'inconclusive'}>
                   VERDICT: {diagnosis.verdict}
+                </Badge>
+                <Badge variant={diagnosis.verdict === 'FAIL' ? 'fail' : diagnosis.verdict === 'PASS' ? 'pass' : 'inconclusive'}>
+                  STAMP: {diagnosis.verdict === 'FAIL' ? 'MISLEADING' : diagnosis.verdict === 'PASS' ? 'VERIFIED' : 'NO CLAIMS VERIFIED'}
                 </Badge>
                 <Badge variant={diagnosis.confidence === 'inconclusive' ? 'inconclusive' : 'hypothesis'}>
                   CONFIDENCE: {(diagnosis.confidence || 'inconclusive').toUpperCase()}
                 </Badge>
               </div>
               {diagnosis.provider && (
-                <span className="font-mono text-[10px] uppercase text-[#888888]">
-                  PROVIDER: {diagnosis.provider}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPlainEnglish((v) => !v)}
+                    className="font-mono text-[10px] uppercase px-2 py-0.5 border border-[#2D2D2D] text-[#FFD600] hover:border-[#FFD600] cursor-pointer"
+                  >
+                    {plainEnglish ? 'Show Technical' : 'Plain English'}
+                  </button>
+                  <span className="font-mono text-[10px] uppercase text-[#888888]">
+                    PROVIDER: {diagnosis.provider}
+                  </span>
+                </div>
               )}
             </div>
-            <p className="text-sm text-[#F5F5F0] leading-relaxed">{diagnosis.summary}</p>
+            {plainEnglish ? (
+              <p className="text-sm text-[#F5F5F0] leading-relaxed">
+                {diagnosis.verdict === 'FAIL'
+                  ? `The agent "${run.agent_name || 'Unnamed agent'}" failed real checks (${diagnosis.candidates?.length || 0} suspected cause(s) found). Do not ship yet — copy the Fix Prompt and re-verify after editing.`
+                  : diagnosis.verdict === 'PASS'
+                  ? `The agent "${run.agent_name || 'Unnamed agent'}" passed deterministic verification with no blocking failures.`
+                  : `There is not enough trace evidence yet to verify "${run.agent_name || 'Unnamed agent'}".`}
+              </p>
+            ) : (
+              <p className="text-sm text-[#F5F5F0] leading-relaxed">{diagnosis.summary}</p>
+            )}
           </Panel>
 
           {/* Detected Symptoms */}
           <Panel>
             <div className="flex items-center justify-between mb-3">
-              <SectionLabel index="05A" label="DETERMINISTIC SYMPTOMS" />
-              <Badge variant="detected">DETECTED</Badge>
+              <SectionLabel index="05A" label="TIME OF DEATH // DETERMINISTIC SYMPTOMS" />
+              <div className="flex items-center gap-1.5">
+                <Badge variant="observed">OBSERVED</Badge>
+                <Badge variant="detected">DETECTED</Badge>
+              </div>
             </div>
             {diagnosis.failure_symptoms.length > 0 ? (
               <ul className="space-y-2">
@@ -123,7 +258,7 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
           {/* Ranked Hypotheses */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <SectionLabel index="05B" label="RANKED ROOT-CAUSE CANDIDATES" />
+              <SectionLabel index="05B" label="CAUSE OF DEATH // RANKED CANDIDATES" />
               <Badge variant="hypothesis">HYPOTHESIS</Badge>
             </div>
 
@@ -168,7 +303,7 @@ export const AutopsyWorkspace: React.FC<AutopsyWorkspaceProps> = ({
 
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1D1D1D]">
                     <span className="font-mono text-[10px] uppercase tracking-[1.5px] text-[#888888]">
-                      EVIDENCE LINKS:
+                      EVIDENCE LOCKER:
                     </span>
                     {cand.evidence_event_ids.map((eid) => (
                       <button

@@ -60,11 +60,16 @@ export const RunsExplorerPage: React.FC<RunsExplorerPageProps> = ({
     },
     {
       key: 'status',
-      header: 'Verdict',
+      header: 'Verdict & Trust',
       render: (r) => (
-        <Badge variant={r.failure_detected ? 'fail' : 'pass'}>
-          {r.failure_detected ? 'FAIL' : 'PASS'}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          <Badge variant={r.failure_detected ? 'fail' : 'pass'}>
+            {r.failure_detected ? 'FAIL' : 'PASS'}
+          </Badge>
+          <Badge variant={r.failure_detected ? 'fail' : 'pass'}>
+            {r.failure_detected ? 'MISLEADING' : 'VERIFIED'}
+          </Badge>
+        </div>
       ),
     },
     {

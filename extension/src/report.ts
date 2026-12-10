@@ -11,6 +11,7 @@ export interface VerificationState {
   verifiedCount: number;
   failedCount: number;
   unverifiedCount: number;
+  couldNotRunCount: number;
   verdicts: ClaimVerdict[];
   tamperFlags: string[];
   bisect?: BisectOutcome;
@@ -86,8 +87,9 @@ export function buildMarkdownReceipt(
 
   if (verification && verification.verdicts.length > 0) {
     for (const v of verification.verdicts) {
+      const note = v.envReason ? ` (${v.envReason})` : '';
       lines.push(
-        `| ${v.claimId}: ${v.claimText.replace(/\|/g, '/')} | ${v.reqId || '—'} | **${v.verdict}** | \`${v.evidenceLevel}\` |`
+        `| ${v.claimId}: ${v.claimText.replace(/\|/g, '/')} | ${v.reqId || '—'} | **${v.verdict}${note}** | \`${v.evidenceLevel}\` |`
       );
     }
   } else {

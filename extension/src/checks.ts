@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { execSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -21,46 +21,142 @@ export interface CheckResult {
   passed: boolean;
   exitCode: number | null;
   output: string;
+  couldNotRun?: boolean;
+  envReason?: string;
 }
 
-export function loadChecksContract(root: string): ChecksContract {
+function killProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  try {
+    if (process.platform === 'win32') {
+      execSync(`taskkill /pid ${pid} /T /F`, { stdio: 'ignore' });
+    } else {
+      process.kill(-pid, 'SIGKILL');
+    }
+  } catch {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // Already exited
+    }
+  }
+}
+
+export function classifyEnvironmentFailure(output: string, timedOut: boolean): string | undefined {
+  if (timedOut) {
+    return 'Check timed out (command or server did not exit)';
+  }
+  const lower = output.toLowerCase();
+  if (/eaddrinuse|address already in use/i.test(output)) {
+    return 'Port already in use';
+  }
+  if (/is not recognized as an internal or external command|command not found|enoent/i.test(lower)) {
+    return 'Command or runtime not found on PATH';
+  }
+  if (/no module named|cannot find module|modulenotfounderror/i.test(lower)) {
+    return 'Missing project dependency';
+  }
+  if (/econnrefused|mongoserverselectionerror|could not connect to server|database .* does not exist/i.test(lower)) {
+    return 'Database or required local service unreachable';
+  }
+  return undefined;
+}
+
+export function loadChecksContract(root: string, customCommands: string[] = []): ChecksContract {
   const directPath = path.join(root, '.autopsy', 'checks.json');
   const demoPath = path.join(root, 'demo-project', '.autopsy', 'checks.json');
   const checksPath = fs.existsSync(directPath) ? directPath : demoPath;
-  if (!fs.existsSync(checksPath)) {
-    return { requirements: [] };
+
+  let requirements: RequirementSpec[] = [];
+  if (fs.existsSync(checksPath)) {
+    try {
+      const raw = fs.readFileSync(checksPath, 'utf8');
+      const parsed = JSON.parse(raw) as ChecksContract;
+      if (Array.isArray(parsed.requirements)) {
+        requirements = parsed.requirements;
+      }
+    } catch {
+      requirements = [];
+    }
   }
-  const raw = fs.readFileSync(checksPath, 'utf8');
-  const parsed = JSON.parse(raw) as ChecksContract;
-  return {
-    requirements: Array.isArray(parsed.requirements) ? parsed.requirements : [],
-  };
+
+  // Merge custom check commands from VS Code settings if any
+  customCommands.forEach((cmd, idx) => {
+    const trimmed = cmd.trim();
+    if (trimmed && !requirements.some((r) => r.cmd === trimmed)) {
+      requirements.push({
+        id: `CUSTOM_${idx + 1}`,
+        text: `Custom check: ${trimmed}`,
+        keywords: ['test', 'build', 'check', 'pass', 'passes', 'works'],
+        cmd: trimmed,
+        level: 'ran-real-thing',
+      });
+    }
+  });
+
+  return { requirements };
 }
 
-export function detectProjectChecks(root: string): ChecksContract {
-  const requirements: RequirementSpec[] = [];
-  let idx = 1;
+export function detectLanguages(root: string): string[] {
+  const langs: string[] = [];
+  if (fs.existsSync(path.join(root, 'package.json'))) langs.push('JavaScript / TypeScript (Node)');
+  if (
+    fs.existsSync(path.join(root, 'pyproject.toml')) ||
+    fs.existsSync(path.join(root, 'requirements.txt')) ||
+    fs.existsSync(path.join(root, 'pytest.ini'))
+  ) {
+    langs.push('Python');
+  }
+  if (fs.existsSync(path.join(root, 'go.mod'))) langs.push('Go');
+  if (fs.existsSync(path.join(root, 'Cargo.toml'))) langs.push('Rust');
+  return langs;
+}
 
-  const pkgPath = path.join(root, 'package.json');
+function detectNodePackageManager(dir: string): 'pnpm' | 'yarn' | 'npm' {
+  if (fs.existsSync(path.join(dir, 'pnpm-lock.yaml'))) return 'pnpm';
+  if (fs.existsSync(path.join(dir, 'yarn.lock'))) return 'yarn';
+  return 'npm';
+}
+
+function detectPythonRunner(root: string): string {
+  const winVenv = path.join(root, '.venv', 'Scripts', 'python.exe');
+  const winVenv2 = path.join(root, 'venv', 'Scripts', 'python.exe');
+  const nixVenv = path.join(root, '.venv', 'bin', 'python');
+  const nixVenv2 = path.join(root, 'venv', 'bin', 'python');
+  if (fs.existsSync(winVenv)) return `"${winVenv}" -m pytest -q`;
+  if (fs.existsSync(winVenv2)) return `"${winVenv2}" -m pytest -q`;
+  if (fs.existsSync(nixVenv)) return `"${nixVenv}" -m pytest -q`;
+  if (fs.existsSync(nixVenv2)) return `"${nixVenv2}" -m pytest -q`;
+  return 'python -m pytest -q';
+}
+
+function detectInDir(dir: string, prefixRel = '', startIdx = 1): RequirementSpec[] {
+  const reqs: RequirementSpec[] = [];
+  let idx = startIdx;
+  const cdPrefix = prefixRel ? `cd "${prefixRel}" && ` : '';
+
+  const pkgPath = path.join(dir, 'package.json');
   if (fs.existsSync(pkgPath)) {
     try {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, string> };
       const scripts = pkg.scripts || {};
+      const pm = detectNodePackageManager(dir);
+      const runPrefix = pm === 'npm' ? 'npm run' : pm;
       if (scripts.test && !scripts.test.includes('no test specified')) {
-        requirements.push({
+        reqs.push({
           id: `R${idx++}`,
-          text: 'Project test suite passes',
+          text: prefixRel ? `${prefixRel} tests pass` : 'Project test suite passes',
           keywords: ['test', 'tests', 'spec', 'pass', 'passing', 'unit'],
-          cmd: 'npm test',
+          cmd: `${cdPrefix}${pm} test`,
           level: 'ran-real-thing',
         });
       }
       if (scripts.build) {
-        requirements.push({
+        reqs.push({
           id: `R${idx++}`,
-          text: 'Project builds cleanly without errors',
+          text: prefixRel ? `${prefixRel} builds cleanly` : 'Project builds cleanly without errors',
           keywords: ['build', 'compile', 'bundle', 'typecheck', 'cleanly'],
-          cmd: 'npm run build',
+          cmd: `${cdPrefix}${runPrefix} build`,
           level: 'ran-real-thing',
         });
       }
@@ -69,40 +165,64 @@ export function detectProjectChecks(root: string): ChecksContract {
     }
   }
 
-  if (
-    fs.existsSync(path.join(root, 'pytest.ini')) ||
-    fs.existsSync(path.join(root, 'pyproject.toml')) ||
-    fs.existsSync(path.join(root, 'tests'))
-  ) {
-    requirements.push({
+  const hasPyTests =
+    fs.existsSync(path.join(dir, 'pytest.ini')) ||
+    fs.existsSync(path.join(dir, 'tests')) ||
+    fs.existsSync(path.join(dir, 'test_app.py')) ||
+    fs.existsSync(path.join(dir, 'pyproject.toml'));
+  if (hasPyTests && (fs.existsSync(path.join(dir, 'pytest.ini')) || fs.existsSync(path.join(dir, 'tests')) || fs.existsSync(path.join(dir, 'requirements.txt')) || fs.existsSync(path.join(dir, 'pyproject.toml')))) {
+    const pyCmd = detectPythonRunner(dir);
+    reqs.push({
       id: `R${idx++}`,
-      text: 'Python pytest suite passes',
+      text: prefixRel ? `${prefixRel} pytest suite passes` : 'Python pytest suite passes',
       keywords: ['pytest', 'python', 'test', 'tests', 'api', 'backend'],
-      cmd: 'python -m pytest -q',
+      cmd: `${cdPrefix}${pyCmd}`,
       level: 'ran-real-thing',
     });
   }
 
-  if (fs.existsSync(path.join(root, 'go.mod'))) {
-    requirements.push({
+  if (fs.existsSync(path.join(dir, 'go.mod'))) {
+    reqs.push({
       id: `R${idx++}`,
-      text: 'Go test suite passes',
+      text: prefixRel ? `${prefixRel} Go tests pass` : 'Go test suite passes',
       keywords: ['go', 'test', 'tests', 'build'],
-      cmd: 'go test ./...',
+      cmd: `${cdPrefix}go test ./...`,
       level: 'ran-real-thing',
     });
   }
 
-  if (fs.existsSync(path.join(root, 'Cargo.toml'))) {
-    requirements.push({
+  if (fs.existsSync(path.join(dir, 'Cargo.toml'))) {
+    reqs.push({
       id: `R${idx++}`,
-      text: 'Rust cargo test suite passes',
+      text: prefixRel ? `${prefixRel} Cargo tests pass` : 'Rust cargo test suite passes',
       keywords: ['cargo', 'rust', 'test', 'compile'],
-      cmd: 'cargo test',
+      cmd: `${cdPrefix}cargo test`,
       level: 'ran-real-thing',
     });
   }
 
+  return reqs;
+}
+
+export function detectProjectChecks(root: string): ChecksContract {
+  let requirements = detectInDir(root);
+  if (requirements.length === 0) {
+    // Monorepo support: scan immediate `packages/*` and `apps/*`
+    for (const parent of ['packages', 'apps']) {
+      const parentDir = path.join(root, parent);
+      if (!fs.existsSync(parentDir)) continue;
+      for (const entry of fs.readdirSync(parentDir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          const subReqs = detectInDir(
+            path.join(parentDir, entry.name),
+            `${parent}/${entry.name}`,
+            requirements.length + 1
+          );
+          requirements = requirements.concat(subReqs);
+        }
+      }
+    }
+  }
   return { requirements };
 }
 
@@ -115,14 +235,23 @@ export function saveChecksContract(root: string, contract: ChecksContract): stri
 
 export function runCheck(cmd: string, cwd: string, timeoutMs = 60000): Promise<CheckResult> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, { cwd, shell: true });
+    const child = spawn(cmd, {
+      cwd,
+      shell: true,
+      detached: process.platform !== 'win32',
+    });
     let output = '';
+    let timedOut = false;
+
     const timer = setTimeout(() => {
-      child.kill();
+      timedOut = true;
+      killProcessTree(child.pid);
       resolve({
         passed: false,
         exitCode: null,
-        output: (output + '\n[timeout]').slice(-4000),
+        output: (output + `\n[timeout after ${Math.round(timeoutMs / 1000)}s]`).slice(-4000),
+        couldNotRun: true,
+        envReason: `Timed out after ${Math.round(timeoutMs / 1000)}s (server or command did not exit)`,
       });
     }, timeoutMs);
 
@@ -133,19 +262,28 @@ export function runCheck(cmd: string, cwd: string, timeoutMs = 60000): Promise<C
       output += d.toString();
     });
     child.on('close', (code) => {
+      if (timedOut) return;
       clearTimeout(timer);
+      const trimmed = output.slice(-4000).trim();
+      const passed = code === 0;
+      const envReason = !passed ? classifyEnvironmentFailure(trimmed, false) : undefined;
       resolve({
-        passed: code === 0,
+        passed,
         exitCode: code,
-        output: output.slice(-4000).trim(),
+        output: trimmed,
+        couldNotRun: Boolean(envReason),
+        envReason,
       });
     });
     child.on('error', (err) => {
+      if (timedOut) return;
       clearTimeout(timer);
       resolve({
         passed: false,
         exitCode: null,
         output: err.message,
+        couldNotRun: true,
+        envReason: 'Command or runtime failed to start: ' + err.message,
       });
     });
   });
@@ -167,13 +305,15 @@ export async function approveChecksRun(requirements: RequirementSpec[]): Promise
 export async function runCheckInTempSnapshot(
   shadow: ShadowRepo,
   sha: string,
-  cmd: string
+  cmd: string,
+  options: { timeoutMs?: number; envAllowlist?: string[] } = {}
 ): Promise<CheckResult> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'autopsy-verify-'));
   const linkedDirs: string[] = [];
   try {
     await shadow.materialize(sha, tmpDir);
-    // Link node_modules / .venv read-only style via junction so real npm/pytest projects run cleanly
+
+    // Link dependency directories via junction/symlink so real projects run without reinstalling
     for (const depDir of ['node_modules', '.venv', 'venv']) {
       const srcDep = path.join(shadow.root, depDir);
       const dstDep = path.join(tmpDir, depDir);
@@ -182,12 +322,21 @@ export async function runCheckInTempSnapshot(
           fs.symlinkSync(srcDep, dstDep, process.platform === 'win32' ? 'junction' : 'dir');
           linkedDirs.push(dstDep);
         } catch {
-          // Non-fatal if symlink/junction is unavailable
+          // Non-fatal
         }
       }
     }
-    // Copy trusted .autopsy/checks from workspace root into temp snapshot
-    // (shadow.git excludes .autopsy/ to avoid recursion & keep checks tamper-proof)
+
+    // Never copy .env* by default; only copy explicitly allowlisted env files
+    for (const relEnv of options.envAllowlist || []) {
+      const srcEnv = path.join(shadow.root, relEnv);
+      const dstEnv = path.join(tmpDir, relEnv);
+      if (fs.existsSync(srcEnv) && fs.statSync(srcEnv).isFile()) {
+        fs.mkdirSync(path.dirname(dstEnv), { recursive: true });
+        fs.copyFileSync(srcEnv, dstEnv);
+      }
+    }
+
     const srcChecks = path.join(shadow.root, '.autopsy', 'checks');
     const demoChecks = path.join(shadow.root, 'demo-project', '.autopsy', 'checks');
     let runCwd = tmpDir;
@@ -199,9 +348,8 @@ export async function runCheckInTempSnapshot(
       fs.cpSync(demoChecks, dstDemoChecks, { recursive: true });
       runCwd = path.join(tmpDir, 'demo-project');
     }
-    return await runCheck(cmd, runCwd);
+    return await runCheck(cmd, runCwd, options.timeoutMs ?? 60000);
   } finally {
-    // Unlink junctions BEFORE deleting tmpDir so we never touch the user's real dependencies
     for (const linkPath of linkedDirs) {
       try {
         fs.unlinkSync(linkPath);

@@ -1,6 +1,6 @@
 import { CheckResult } from './checks';
 
-export type Verdict = 'PASS' | 'FAIL' | 'NOT_VERIFIED' | 'TAMPERED';
+export type Verdict = 'PASS' | 'FAIL' | 'NOT_VERIFIED' | 'TAMPERED' | 'COULD_NOT_RUN';
 
 export interface ClaimVerdict {
   claimId: string;
@@ -10,11 +10,15 @@ export interface ClaimVerdict {
   verdict: Verdict;
   evidenceLevel: string;
   output?: string;
+  envReason?: string;
 }
 
 export function decide(result: CheckResult | undefined, testsTampered: boolean): Verdict {
   if (!result) {
     return 'NOT_VERIFIED';
+  }
+  if (result.couldNotRun) {
+    return 'COULD_NOT_RUN';
   }
   if (!result.passed) {
     return 'FAIL';

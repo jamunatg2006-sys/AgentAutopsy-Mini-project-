@@ -31,6 +31,7 @@ export function startCapture(
       normalized.includes('/.pytest_cache/') ||
       normalized.includes('/dist/') ||
       normalized.includes('/build/') ||
+      normalized.includes('/target/') ||
       normalized.includes('/.next/') ||
       normalized.includes('/out/')
     ) {

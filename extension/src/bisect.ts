@@ -62,7 +62,8 @@ export async function bisectBinary(
 export async function findBreakingStep(
   shadow: ShadowRepo,
   snaps: string[],
-  cmd: string
+  cmd: string,
+  checkOptions: { timeoutMs?: number; envAllowlist?: string[] } = {}
 ): Promise<BisectOutcome> {
   if (snaps.length === 0) {
     return { found: false, breakingIndex: -1, reason: 'No snapshots recorded yet.' };
@@ -70,7 +71,7 @@ export async function findBreakingStep(
 
   let lastResult: CheckResult | undefined;
   const runner = async (sha: string) => {
-    lastResult = await runCheckInTempSnapshot(shadow, sha, cmd);
+    lastResult = await runCheckInTempSnapshot(shadow, sha, cmd, checkOptions);
     return lastResult;
   };
 

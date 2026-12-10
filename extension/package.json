@@ -1,0 +1,92 @@
+{
+  "name": "agent-autopsy-verifier",
+  "displayName": "Agent Autopsy — Coding Agent Verifier",
+  "description": "Don't trust the completion message. Capture edits, snapshot workspace state, and verify AI coding agent claims.",
+  "version": "0.1.2",
+  "publisher": "agent-autopsy",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Testing"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agent-autopsy-sidebar",
+          "title": "Agent Autopsy",
+          "icon": "media/autopsy.svg"
+        }
+      ]
+    },
+    "views": {
+      "agent-autopsy-sidebar": [
+        {
+          "id": "autopsy.actionsView",
+          "name": "Case-File Controls"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "autopsy.startSession",
+        "title": "Agent Autopsy: Start / Reset Session"
+      },
+      {
+        "command": "autopsy.openPanel",
+        "title": "Agent Autopsy: Open"
+      },
+      {
+        "command": "autopsy.loadDemoSession",
+        "title": "Agent Autopsy: Load Demo Session"
+      },
+      {
+        "command": "autopsy.runAndRecord",
+        "title": "Agent Autopsy: Run & Record Command"
+      },
+      {
+        "command": "autopsy.pasteAgentMessage",
+        "title": "Agent Autopsy: Paste Agent Final Message"
+      },
+      {
+        "command": "autopsy.verify",
+        "title": "Agent Autopsy: Verify Claims & Bisect"
+      },
+      {
+        "command": "autopsy.copyRepairBrief",
+        "title": "Agent Autopsy: Copy Repair Brief"
+      },
+      {
+        "command": "autopsy.exportReceipt",
+        "title": "Agent Autopsy: Export Verification Receipt"
+      },
+      {
+        "command": "autopsy.importSession",
+        "title": "Agent Autopsy: Import JSON Session"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "autopsy.openPanel",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.93.0",
+    "typescript": "^5.4.0"
+  }
+}

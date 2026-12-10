@@ -26,6 +26,12 @@ export function startCapture(
       normalized.includes('/.git/') ||
       normalized.includes('/node_modules/') ||
       normalized.includes('/__pycache__/') ||
+      normalized.includes('/.venv/') ||
+      normalized.includes('/venv/') ||
+      normalized.includes('/.pytest_cache/') ||
+      normalized.includes('/dist/') ||
+      normalized.includes('/build/') ||
+      normalized.includes('/.next/') ||
       normalized.includes('/out/')
     ) {
       return;

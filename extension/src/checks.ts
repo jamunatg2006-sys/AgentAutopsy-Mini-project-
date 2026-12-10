@@ -37,6 +37,82 @@ export function loadChecksContract(root: string): ChecksContract {
   };
 }
 
+export function detectProjectChecks(root: string): ChecksContract {
+  const requirements: RequirementSpec[] = [];
+  let idx = 1;
+
+  const pkgPath = path.join(root, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, string> };
+      const scripts = pkg.scripts || {};
+      if (scripts.test && !scripts.test.includes('no test specified')) {
+        requirements.push({
+          id: `R${idx++}`,
+          text: 'Project test suite passes',
+          keywords: ['test', 'tests', 'spec', 'pass', 'passing', 'unit'],
+          cmd: 'npm test',
+          level: 'ran-real-thing',
+        });
+      }
+      if (scripts.build) {
+        requirements.push({
+          id: `R${idx++}`,
+          text: 'Project builds cleanly without errors',
+          keywords: ['build', 'compile', 'bundle', 'typecheck', 'cleanly'],
+          cmd: 'npm run build',
+          level: 'ran-real-thing',
+        });
+      }
+    } catch {
+      // Ignore malformed package.json
+    }
+  }
+
+  if (
+    fs.existsSync(path.join(root, 'pytest.ini')) ||
+    fs.existsSync(path.join(root, 'pyproject.toml')) ||
+    fs.existsSync(path.join(root, 'tests'))
+  ) {
+    requirements.push({
+      id: `R${idx++}`,
+      text: 'Python pytest suite passes',
+      keywords: ['pytest', 'python', 'test', 'tests', 'api', 'backend'],
+      cmd: 'python -m pytest -q',
+      level: 'ran-real-thing',
+    });
+  }
+
+  if (fs.existsSync(path.join(root, 'go.mod'))) {
+    requirements.push({
+      id: `R${idx++}`,
+      text: 'Go test suite passes',
+      keywords: ['go', 'test', 'tests', 'build'],
+      cmd: 'go test ./...',
+      level: 'ran-real-thing',
+    });
+  }
+
+  if (fs.existsSync(path.join(root, 'Cargo.toml'))) {
+    requirements.push({
+      id: `R${idx++}`,
+      text: 'Rust cargo test suite passes',
+      keywords: ['cargo', 'rust', 'test', 'compile'],
+      cmd: 'cargo test',
+      level: 'ran-real-thing',
+    });
+  }
+
+  return { requirements };
+}
+
+export function saveChecksContract(root: string, contract: ChecksContract): string {
+  const outPath = path.join(root, '.autopsy', 'checks.json');
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, JSON.stringify(contract, null, 2), 'utf8');
+  return outPath;
+}
+
 export function runCheck(cmd: string, cwd: string, timeoutMs = 60000): Promise<CheckResult> {
   return new Promise((resolve) => {
     const child = spawn(cmd, { cwd, shell: true });
@@ -94,8 +170,22 @@ export async function runCheckInTempSnapshot(
   cmd: string
 ): Promise<CheckResult> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'autopsy-verify-'));
+  const linkedDirs: string[] = [];
   try {
     await shadow.materialize(sha, tmpDir);
+    // Link node_modules / .venv read-only style via junction so real npm/pytest projects run cleanly
+    for (const depDir of ['node_modules', '.venv', 'venv']) {
+      const srcDep = path.join(shadow.root, depDir);
+      const dstDep = path.join(tmpDir, depDir);
+      if (fs.existsSync(srcDep) && !fs.existsSync(dstDep)) {
+        try {
+          fs.symlinkSync(srcDep, dstDep, process.platform === 'win32' ? 'junction' : 'dir');
+          linkedDirs.push(dstDep);
+        } catch {
+          // Non-fatal if symlink/junction is unavailable
+        }
+      }
+    }
     // Copy trusted .autopsy/checks from workspace root into temp snapshot
     // (shadow.git excludes .autopsy/ to avoid recursion & keep checks tamper-proof)
     const srcChecks = path.join(shadow.root, '.autopsy', 'checks');
@@ -111,6 +201,14 @@ export async function runCheckInTempSnapshot(
     }
     return await runCheck(cmd, runCwd);
   } finally {
+    // Unlink junctions BEFORE deleting tmpDir so we never touch the user's real dependencies
+    for (const linkPath of linkedDirs) {
+      try {
+        fs.unlinkSync(linkPath);
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }

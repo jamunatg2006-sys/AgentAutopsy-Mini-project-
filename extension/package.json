@@ -2,7 +2,7 @@
   "name": "agent-autopsy-verifier",
   "displayName": "Agent Autopsy — Coding Agent Verifier",
   "description": "Don't trust the completion message. Capture edits, snapshot workspace state, and verify AI coding agent claims.",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "publisher": "agent-autopsy",
   "engines": {
     "vscode": "^1.93.0"
@@ -69,6 +69,18 @@
       {
         "command": "autopsy.importSession",
         "title": "Agent Autopsy: Import JSON Session"
+      },
+      {
+        "command": "autopsy.initChecks",
+        "title": "Agent Autopsy: Auto-Detect & Init Checks"
+      },
+      {
+        "command": "autopsy.uploadChecks",
+        "title": "Agent Autopsy: Upload checks.json"
+      },
+      {
+        "command": "autopsy.sendToWeb",
+        "title": "Agent Autopsy: Send Session to Web Workbench"
       }
     ],
     "keybindings": [

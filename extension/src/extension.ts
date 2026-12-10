@@ -6,6 +6,8 @@ import { EventStore } from './store';
 import { startCapture, runAndRecordCommand } from './capture';
 import {
   loadChecksContract,
+  detectProjectChecks,
+  saveChecksContract,
   approveChecksRun,
   runCheckInTempSnapshot,
   CheckResult,
@@ -66,7 +68,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     statusBar.tooltip = 'Open Agent Autopsy Case-File Panel';
     if (activePanel) {
       const risks = scanSessionRisks(root, store.getSession());
-      activePanel.webview.html = renderCaseFileHtml(store.getSession(), lastVerification, currentTab, risks);
+      const hasRootChecks = fs.existsSync(path.join(root, '.autopsy', 'checks.json'));
+      activePanel.webview.html = renderCaseFileHtml(store.getSession(), lastVerification, currentTab, risks, hasRootChecks);
     }
   };
 
@@ -80,7 +83,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (activePanel) {
       activePanel.reveal(vscode.ViewColumn.Beside);
       const risks = scanSessionRisks(root, store.getSession());
-      activePanel.webview.html = renderCaseFileHtml(store.getSession(), lastVerification, currentTab, risks);
+      const hasRootChecks = fs.existsSync(path.join(root, '.autopsy', 'checks.json'));
+      activePanel.webview.html = renderCaseFileHtml(store.getSession(), lastVerification, currentTab, risks, hasRootChecks);
       return;
     }
     activePanel = vscode.window.createWebviewPanel(
@@ -93,10 +97,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       store.getSession(),
       lastVerification,
       currentTab,
-      scanSessionRisks(root, store.getSession())
+      scanSessionRisks(root, store.getSession()),
+      fs.existsSync(path.join(root, '.autopsy', 'checks.json'))
     );
     activePanel.webview.onDidReceiveMessage(async (msg) => {
-      if (msg.cmd === 'setTab' && (msg.tab === 'claims' || msg.tab === 'timeline' || msg.tab === 'report')) {
+      if (msg.cmd === 'setTab' && (msg.tab === 'claims' || msg.tab === 'timeline' || msg.tab === 'report' || msg.tab === 'risk')) {
         currentTab = msg.tab;
       } else if (msg.cmd === 'runCommand') {
         await vscode.commands.executeCommand('autopsy.runAndRecord');
@@ -112,6 +117,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         await vscode.commands.executeCommand('autopsy.exportReceipt');
       } else if (msg.cmd === 'importSession') {
         await vscode.commands.executeCommand('autopsy.importSession');
+      } else if (msg.cmd === 'initChecks') {
+        await vscode.commands.executeCommand('autopsy.initChecks');
+      } else if (msg.cmd === 'uploadChecks') {
+        await vscode.commands.executeCommand('autopsy.uploadChecks');
+      } else if (msg.cmd === 'sendToWeb') {
+        await vscode.commands.executeCommand('autopsy.sendToWeb');
       }
     });
     activePanel.onDidDispose(() => {
@@ -326,6 +337,96 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   });
 
+  const initChecksCmd = vscode.commands.registerCommand('autopsy.initChecks', async () => {
+    const detected = detectProjectChecks(root);
+    if (detected.requirements.length === 0) {
+      vscode.window.showWarningMessage(
+        'Could not auto-detect test/build scripts. Use "Upload checks.json" to add your own.'
+      );
+      return;
+    }
+    const outPath = saveChecksContract(root, detected);
+    refreshUi();
+    vscode.window.showInformationMessage(
+      `Generated ${detected.requirements.length} check(s) in ${outPath}`
+    );
+  });
+
+  const uploadChecksCmd = vscode.commands.registerCommand('autopsy.uploadChecks', async () => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { JSON: ['json'] },
+      openLabel: 'Upload checks.json to .autopsy/checks.json',
+    });
+    if (!picked || picked.length === 0) {
+      return;
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(picked[0].fsPath, 'utf8'));
+      if (!parsed || !Array.isArray(parsed.requirements)) {
+        vscode.window.showErrorMessage('Invalid checks.json: must contain a "requirements" array.');
+        return;
+      }
+      const outPath = saveChecksContract(root, { requirements: parsed.requirements });
+      refreshUi();
+      vscode.window.showInformationMessage(
+        `Saved ${parsed.requirements.length} check(s) to ${outPath}`
+      );
+    } catch (err) {
+      vscode.window.showErrorMessage(
+        `Failed to load checks.json: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  });
+
+  const sendToWebCmd = vscode.commands.registerCommand('autopsy.sendToWeb', async () => {
+    const session = store.getSession();
+    if (session.events.length === 0) {
+      vscode.window.showWarningMessage('No events in current session to send.');
+      return;
+    }
+    const apiBase = await vscode.window.showInputBox({
+      prompt: 'Agent Autopsy Backend API URL',
+      value: 'https://agentautopsy.onrender.com/api',
+      placeHolder: 'http://localhost:8000/api or https://agentautopsy.onrender.com/api',
+    });
+    if (!apiBase) return;
+
+    const msgEvt = session.events.slice().reverse().find((e) => e.type === 'agent_message' && e.message);
+    const payload = {
+      agent_name: path.basename(root) + ' (VS Code)',
+      final_message: msgEvt?.message,
+      trace_data: session.events.map((e) => ({
+        event_id: e.event_id,
+        component: e.command || e.target || e.type,
+        event_type: e.type === 'file_edit' ? 'tool' : e.type === 'test_result' ? 'validation' : 'model',
+        status: e.exitCode !== undefined && e.exitCode !== 0 ? 'failure' : 'success',
+        input: { target: e.target, command: e.command, snapshot: e.snapshot },
+        output: { output: e.output, message: e.message, exit_code: e.exitCode },
+        timestamp: e.timestamp,
+      })),
+    };
+
+    try {
+      const res = await fetch(`${apiBase.replace(/\/+$/, '')}/runs/import`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as { run?: { run_id?: string } };
+      vscode.window.showInformationMessage(
+        `Sent session to Web Workbench (Run: ${data.run?.run_id || 'imported'}).`
+      );
+    } catch (err) {
+      vscode.window.showErrorMessage(
+        `Failed to send to Web Workbench: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  });
+
   context.subscriptions.push(
     openPanelCmd,
     startSessionCmd,
@@ -335,7 +436,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     copyBriefCmd,
     exportReceiptCmd,
     importSessionCmd,
-    loadDemoSessionCmd
+    loadDemoSessionCmd,
+    initChecksCmd,
+    uploadChecksCmd,
+    sendToWebCmd
   );
 
   const actionsProvider: vscode.TreeDataProvider<{ label: string; command: string; icon: string }> = {

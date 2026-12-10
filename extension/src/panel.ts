@@ -97,7 +97,8 @@ export function renderCaseFileHtml(
   session: SessionData,
   verification?: VerificationState,
   activeTab: 'claims' | 'timeline' | 'report' | 'risk' = 'claims',
-  risks: RiskFinding[] = []
+  risks: RiskFinding[] = [],
+  hasRootChecks = true
 ): string {
   const events = session.events;
   const breakingSha = verification?.bisect?.breakingSha;
@@ -151,7 +152,10 @@ export function renderCaseFileHtml(
                 }
                 const firstFail = verification.verdicts.find((v) => v.verdict === 'FAIL' || v.verdict === 'TAMPERED');
                 if (firstFail) {
-                  return `<div style="margin-top:6px"><span class="meta" style="color:#22C55E">SUGGESTED FIX:</span> Fix failing check <code>${escapeHtml(firstFail.reqId || firstFail.claimId)}</code> (${escapeHtml(firstFail.reqText || firstFail.claimText)}), then click <strong>Re-verify</strong> or <strong>Copy Fix Prompt</strong>.</div>`;
+                  const out = firstFail.output || '';
+                  const locMatch = out.match(/([^\s:()[\]]+\.(?:ts|tsx|js|jsx|py|go|rs)):(\d+)/);
+                  const locHint = locMatch ? ` Inspect <code>${escapeHtml(locMatch[1])}:${escapeHtml(locMatch[2])}</code>.` : '';
+                  return `<div style="margin-top:6px"><span class="meta" style="color:#22C55E">SUGGESTED FIX:</span> Fix failing check <code>${escapeHtml(firstFail.reqId || firstFail.claimId)}</code> (${escapeHtml(firstFail.reqText || firstFail.claimText)}).${locHint} Click <strong>Copy Fix Prompt</strong> to send to your agent, then <strong>Re-verify</strong>.</div>`;
                 }
                 return '';
               })()}
@@ -195,8 +199,18 @@ export function renderCaseFileHtml(
         .join('')}
     `
     : `<div class="empty">
-        <div style="font-size:15px;color:#FFD600;font-weight:700;margin-bottom:6px;text-transform:uppercase">Case File Ready</div>
-        <div>Edit code, run checks, or paste the agent's final message, then click <strong style="color:#FFD600">VERIFY &amp; BISECT</strong>.</div>
+        <div style="font-size:15px;color:#FFD600;font-weight:700;margin-bottom:6px;text-transform:uppercase">Ready to Verify Any Project</div>
+        <div style="margin-bottom:12px">
+          ${
+            hasRootChecks
+              ? 'Edit code, run commands, or paste the agent\'s final message, then click <strong style="color:#FFD600">VERIFY &amp; BISECT</strong>.'
+              : 'No <code>.autopsy/checks.json</code> in this project yet. Auto-detect your test/build scripts or upload a <code>checks.json</code> file.'
+          }
+        </div>
+        <div class="actions" style="justify-content:center">
+          <button class="verify" onclick="send('initChecks')">Auto-Detect Checks</button>
+          <button class="sec" onclick="send('uploadChecks')">Upload checks.json</button>
+        </div>
       </div>`;
 
   const timelineSection = `
@@ -267,6 +281,7 @@ export function renderCaseFileHtml(
           <button onclick="send('copyRepairBrief')">Copy Repair Brief</button>
           <button class="verify" onclick="send('verify')">Re-verify</button>
           <button class="sec" onclick="send('exportReceipt')">Export Receipt</button>
+          <button class="sec" onclick="send('sendToWeb')">Send to Web</button>
         </div>
       </div>
       <pre>${escapeHtml(brief)}</pre>

@@ -301,6 +301,21 @@ class RunRepository:
             _MEMORY_RUNS[run_id]["status"] = status
             _MEMORY_RUNS[run_id]["failure_detected"] = failure_detected
 
+    @staticmethod
+    async def update_agent_name(run_id: str, agent_name: str) -> Optional[Dict[str, Any]]:
+        cleaned = (agent_name or "").strip() or "Unnamed agent"
+        db = get_db()
+        if db is not None:
+            await db.runs.update_one(
+                {"run_id": run_id},
+                {"$set": {"agent_name": cleaned}},
+            )
+            return await db.runs.find_one({"run_id": run_id}, {"_id": 0})
+        if run_id in _MEMORY_RUNS:
+            _MEMORY_RUNS[run_id]["agent_name"] = cleaned
+            return deepcopy(_MEMORY_RUNS[run_id])
+        return None
+
 
 class EventRepository:
     """

@@ -1,0 +1,20 @@
+{
+  "agent_type": "support_ticket_agent",
+  "description": "Deterministic rules for customer support & ticket triage agents",
+  "rules": [
+    {
+      "name": "TicketEscalateRequiresReason",
+      "category": "missing_precondition",
+      "component": "escalate_ticket",
+      "required_input_key": "reason",
+      "message": "Ticket escalation called without a required 'reason' field."
+    },
+    {
+      "name": "NoRawPiiLeakInReply",
+      "category": "policy_trust_boundary",
+      "component": "send_reply",
+      "forbidden_output_key": "ssn",
+      "message": "Customer reply exposed sensitive 'ssn' field."
+    }
+  ]
+}

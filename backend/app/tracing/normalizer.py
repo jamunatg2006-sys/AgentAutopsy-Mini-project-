@@ -12,6 +12,53 @@ from backend.app.schemas.event import TraceEvent, EventType, EventStatus
 from backend.app.tracing.logger import redact_secrets
 
 
+def _parse_terminal_text_events(raw_text: str) -> List[Dict[str, Any]]:
+    """Parse plain terminal text / log lines into raw event dicts."""
+    lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+    if not lines:
+        return []
+
+    events: List[Dict[str, Any]] = []
+    cmd_prefixes = ("$ ", "> ", "PS ", "npm ", "node ", "python ", "pytest ", "git ", "uvicorn ")
+    current_cmd: Optional[str] = None
+    output_buf: List[str] = []
+
+    def flush_cmd() -> None:
+        nonlocal current_cmd, output_buf
+        if current_cmd is None and not output_buf:
+            return
+        idx = len(events) + 1
+        out_text = "\n".join(output_buf).strip()
+        lowered = (out_text + " " + (current_cmd or "")).lower()
+        is_fail = any(tok in lowered for tok in ("error:", "failed", "exception", "traceback", "exit code 1", "err_"))
+        events.append({
+            "event_id": f"evt_{idx:03d}",
+            "component": "terminal_command" if current_cmd else "terminal_log",
+            "event_type": "tool" if current_cmd else "system",
+            "input": {"command": current_cmd} if current_cmd else {"raw_line": output_buf[0] if output_buf else ""},
+            "output": {"output": out_text or "(no output)"},
+            "status": "failure" if is_fail else "success",
+            "metadata": {"source_format": "plain_terminal_text", "incomplete_trace_data": True},
+        })
+        current_cmd = None
+        output_buf = []
+
+    for line in lines:
+        is_cmd = line.startswith(cmd_prefixes) or (len(events) == 0 and current_cmd is None and len(lines) == 1)
+        if is_cmd:
+            flush_cmd()
+            cleaned = line
+            for p in ("$ ", "> "):
+                if cleaned.startswith(p):
+                    cleaned = cleaned[len(p):].strip()
+            current_cmd = cleaned
+        else:
+            output_buf.append(line)
+
+    flush_cmd()
+    return events
+
+
 def normalize_trace_with_report(
     raw_data: Any,
     run_id: Optional[str] = None,
@@ -24,7 +71,11 @@ def normalize_trace_with_report(
         run_id = f"imported_run_{uuid.uuid4().hex[:8]}"
 
     raw_events: List[Any] = []
-    if isinstance(raw_data, list):
+    if isinstance(raw_data, str):
+        raw_events = _parse_terminal_text_events(raw_data)
+        if not raw_events:
+            raise ValueError("Plain terminal text payload is empty.")
+    elif isinstance(raw_data, list):
         raw_events = raw_data
     elif isinstance(raw_data, dict):
         if "events" in raw_data and isinstance(raw_data["events"], list):
@@ -36,7 +87,7 @@ def normalize_trace_with_report(
         else:
             raw_events = [raw_data]
     else:
-        raise ValueError("Trace payload must be a JSON object or array of event objects.")
+        raise ValueError("Trace payload must be a JSON object, array of events, or plain terminal text.")
 
     if not raw_events:
         raise ValueError("Trace payload contains no events to import.")
@@ -81,7 +132,7 @@ def normalize_trace_with_report(
         if not raw_status:
             missing_fields.append("status")
             status = EventStatus.SUCCESS
-        elif raw_status in ("fail", "failed", "error"):
+        elif raw_status in ("fail", "failed", "failure", "error", "errored"):
             status = EventStatus.FAILURE
         elif raw_status in ("warn", "warning"):
             status = EventStatus.WARNING

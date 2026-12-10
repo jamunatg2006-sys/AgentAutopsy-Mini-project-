@@ -28,6 +28,24 @@ class RuleViolation:
         }
 
 
+from pathlib import Path
+
+
+def _load_universal_rule_packs() -> List[Dict[str, Any]]:
+    packs_dir = Path(__file__).parent / "rule_packs"
+    loaded: List[Dict[str, Any]] = []
+    if not packs_dir.exists():
+        return loaded
+    for p in sorted(packs_dir.glob("*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("rules"), list):
+                loaded.extend(data["rules"])
+        except Exception:
+            continue
+    return loaded
+
+
 def check_trust_boundary_violation(events: List[TraceEvent]) -> Optional[RuleViolation]:
     """
     Rule 1: Trust Boundary Check.
@@ -241,7 +259,8 @@ def run_all_rules(
         if violation:
             violations.append(violation)
 
-    for rule in custom_rules or []:
+    all_custom_rules = list(custom_rules or []) + _load_universal_rule_packs()
+    for rule in all_custom_rules:
         target_comp = rule.get("component")
         forbidden_key = rule.get("forbidden_output_key")
         required_input_key = rule.get("required_input_key")

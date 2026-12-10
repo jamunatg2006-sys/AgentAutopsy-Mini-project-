@@ -1,0 +1,13 @@
+{
+  "agent_type": "refund_agent",
+  "description": "Deterministic rules for e-commerce refund agents",
+  "rules": [
+    {
+      "name": "RefundRequiresApprovalToken",
+      "category": "missing_precondition",
+      "component": "execute_refund",
+      "required_input_key": "order_id",
+      "message": "Refund execution missing required 'order_id' input."
+    }
+  ]
+}

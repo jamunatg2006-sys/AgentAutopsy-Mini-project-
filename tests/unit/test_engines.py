@@ -26,8 +26,6 @@ from backend.app.schemas.event import TraceEvent
 from backend.app.schemas.experiment import InterventionSpec
 from backend.app.schemas.run import AgentRun
 from backend.app.tracing.normalizer import normalize_trace
-from backend.app.schemas.experiment import InterventionSpec
-from backend.app.schemas.run import AgentRun
 from backend.app.tracing.logger import TraceLogger, redact_secrets
 from backend.app.tracing.normalizer import normalize_trace_with_report
 

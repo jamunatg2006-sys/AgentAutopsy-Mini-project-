@@ -5,6 +5,7 @@ Defines specific rules to detect failures in the agent's execution trace.
 
 import json
 import re
+from pathlib import Path
 from typing import List, Dict, Any, Optional
 from backend.app.schemas.event import TraceEvent
 
@@ -26,9 +27,6 @@ class RuleViolation:
             "message": self.message,
             "severity": self.severity
         }
-
-
-from pathlib import Path
 
 
 def _load_universal_rule_packs() -> List[Dict[str, Any]]:

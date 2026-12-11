@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini Poster 1 — VS Code Extension Visual</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Inter', 'Segoe UI', sans-serif; background: #e2e8f0; margin: 0; padding: 16px; color: #0f172a; }
+    .card {
+      max-width: 1060px;
+      margin: 0 auto;
+      background: #0b0f19;
+      color: #f8fafc;
+      border: 4px solid #311042;
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.25);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; padding-bottom: 12px; margin-bottom: 16px; }
+    .top h1 { margin: 0; font-size: 26px; font-weight: 900; color: #fbbf24; }
+    .top .tag { background: #047857; color: #fff; font-weight: 900; font-size: 13px; padding: 6px 14px; border-radius: 999px; }
+    .main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; align-items: stretch; }
+    .visual-frame {
+      background: #131a2b;
+      border: 2.5px solid #047857;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .steps { display: flex; flex-direction: column; gap: 11px; justify-content: center; }
+    .step {
+      background: #131a2b;
+      border-left: 6px solid #fbbf24;
+      border-radius: 8px;
+      padding: 11px 14px;
+    }
+    .step h3 { margin: 0 0 3px 0; font-size: 16px; font-weight: 900; color: #fbbf24; }
+    .step p { margin: 0; font-size: 14px; color: #e2e8f0; font-weight: 600; }
+    .diff { background: #09090b; border: 1.5px solid #334155; border-radius: 6px; padding: 10px 12px; font-family: Consolas, monospace; font-size: 13px; margin: 10px 0; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; font-weight: 900; }
+    @media print { body { background: #fff; padding: 0; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="max-width:1060px;margin:0 auto 10px auto;text-align:right">
+    <button onclick="window.print()" style="background:#311042;color:#fbbf24;border:none;padding:8px 18px;font-weight:800;border-radius:6px;cursor:pointer">Print A4 Landscape</button>
+  </div>
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>1. AGENT AUTOPSY IN VS CODE (Ctrl+Alt+A)</h1>
+        <div style="font-size:15px;color:#cbd5e1;font-weight:700;margin-top:3px">Catching an AI Agent's False "All Done!" in 10 Seconds</div>
+      </div>
+      <span class="tag">LIVE IDE PLUGIN (.VSIX)</span>
+    </div>
+
+    <div class="main">
+      <!-- Visual Snapshot Mockup -->
+      <div class="visual-frame">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-family:Consolas;font-size:13px;font-weight:800;color:#fbbf24">AGENT AUTOPSY // VERIFICATION PANEL</span>
+          <span class="pill" style="background:#dc2626;color:#fff">MISLEADING (0/2)</span>
+        </div>
+
+        <!-- ECG Visual -->
+        <svg viewBox="0 0 420 95" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:#09090b;border-radius:6px;border:1px solid #334155">
+          <polyline points="15,50 75,50 92,20 110,75 128,50 185,50" fill="none" stroke="#10b981" stroke-width="3.5"/>
+          <polyline points="185,50 218,80 295,80" fill="none" stroke="#ef4444" stroke-width="3.5"/>
+          <polyline points="295,80 322,50 340,22 358,72 375,50 405,50" fill="none" stroke="#10b981" stroke-width="3.5"/>
+          <circle cx="218" cy="80" r="6" fill="#ef4444"/>
+          <text x="25" y="18" fill="#10b981" font-family="Consolas" font-size="11" font-weight="bold">Baseline PASS</text>
+          <text x="175" y="92" fill="#ef4444" font-family="Consolas" font-size="11" font-weight="bold">Breaking Edit (FAIL)</text>
+          <text x="315" y="18" fill="#10b981" font-family="Consolas" font-size="11" font-weight="bold">Re-verify PASS</text>
+        </svg>
+
+        <!-- Exact Diff + Suggested Fix -->
+        <div class="diff">
+          <div style="color:#94a3b8;margin-bottom:4px">@@ server.js:38 (Autopsy Bisect) @@</div>
+          <div style="color:#10b981">- res.statusCode = 200;</div>
+          <div style="color:#ef4444">+ res.statusCode = 400;</div>
+          <div style="margin-top:6px;color:#fbbf24;font-weight:800">SUGGESTED FIX: Change 400 back to 200</div>
+        </div>
+
+        <div style="display:flex;gap:10px;font-family:Consolas;font-size:12px;font-weight:900">
+          <span style="flex:1;background:#047857;color:#fff;padding:7px;border-radius:6px;text-align:center">VERIFY &amp; BISECT</span>
+          <span style="flex:1;background:#311042;color:#fbbf24;border:1.5px solid #fbbf24;padding:7px;border-radius:6px;text-align:center">COPY FIX PROMPT</span>
+          <span style="flex:1;background:#10b981;color:#0b0f19;padding:7px;border-radius:6px;text-align:center">RE-VERIFY &rarr; 100%</span>
+        </div>
+      </div>
+
+      <!-- 4 Short Visual Callouts -->
+      <div class="steps">
+        <div class="step">
+          <h3>1. AI Claims "All Tests Pass!"</h3>
+          <p>Works right beside Antigravity, Copilot, or Cursor.</p>
+        </div>
+        <div class="step" style="border-left-color:#ef4444">
+          <h3 style="color:#f87171">2. Autopsy Checks on Temp Copy</h3>
+          <p>Never touches your real files or Git history (0 pollution).</p>
+        </div>
+        <div class="step" style="border-left-color:#f59e0b">
+          <h3>3. Pinpoints Breaking Line</h3>
+          <p>Shows exact diff, stderr &amp; flags tampering or risky commands.</p>
+        </div>
+        <div class="step" style="border-left-color:#10b981">
+          <h3 style="color:#34d399">4. Fix &amp; Flip Red &rarr; Green</h3>
+          <p>Paste Fix Prompt to AI &amp; click Re-verify &rarr; 100% VERIFIED.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;padding-top:12px;border-top:2px solid #334155;display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+      <div style="background:#131a2b;border:1.5px solid #fbbf24;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#fbbf24">AI Coding Users</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">Verify Copilot / Antigravity edits before committing.</div>
+      </div>
+      <div style="background:#131a2b;border:1.5px solid #10b981;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#34d399">Students &amp; Teams</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">1-click Auto-Detect Checks — even with no .git.</div>
+      </div>
+      <div style="background:#131a2b;border:1.5px solid #a855f7;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#d8b4fe">QA &amp; Reviewers</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">Catch weakened tests, stubs &amp; rm -rf / .env risks.</div>
+      </div>
+      <div style="background:#311042;border:1.5px solid #fbbf24;border-radius:8px;padding:8px 10px;text-align:center">
+        <div style="font-size:11.5px;font-weight:900;color:#fbbf24">INSTALL IN 5 SEC (AFTER CLONE)</div>
+        <div style="font-size:10px;color:#fff;font-family:Consolas;margin-top:3px">code --install-extension extension/agent-autopsy-verifier-0.1.5.vsix --force</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

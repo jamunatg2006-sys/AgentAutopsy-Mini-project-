@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini Poster 2 — Web Forensics & Sandbox Replay</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Inter', 'Segoe UI', sans-serif; background: #e2e8f0; margin: 0; padding: 16px; color: #f8fafc; }
+    .card {
+      max-width: 1060px;
+      margin: 0 auto;
+      background: #0b0f19;
+      color: #f8fafc;
+      border: 4px solid #311042;
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.28);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; padding-bottom: 12px; margin-bottom: 16px; }
+    .top h1 { margin: 0; font-size: 26px; font-weight: 900; color: #fbbf24; }
+    .top .tag { background: #311042; border: 1.5px solid #fbbf24; color: #fbbf24; font-weight: 900; font-size: 13px; padding: 6px 14px; border-radius: 999px; font-family: Consolas, monospace; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stage {
+      border: 1.5px solid #334155;
+      border-top: 5px solid #10b981;
+      border-radius: 10px;
+      padding: 13px 12px;
+      background: #131a2b;
+      text-align: center;
+    }
+    .stage h3 { margin: 8px 0 4px 0; font-size: 16px; font-weight: 900; color: #fbbf24; }
+    .stage p { margin: 0; font-size: 13.5px; color: #e2e8f0; font-weight: 600; line-height: 1.38; }
+    .visual-box {
+      background: #131a2b;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 14px 18px;
+      border: 2px solid #047857;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .node { display: inline-block; padding: 6px 11px; border-radius: 6px; font-family: Consolas, monospace; font-size: 12.5px; font-weight: 800; }
+    @media print { body { background: #fff; padding: 0; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="max-width:1060px;margin:0 auto 10px auto;text-align:right">
+    <button onclick="window.print()" style="background:#311042;color:#fbbf24;border:none;padding:8px 18px;font-weight:800;border-radius:6px;cursor:pointer">Print A4 Landscape</button>
+  </div>
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>2. WEB FORENSICS &amp; SAFE SANDBOX REPLAY</h1>
+        <div style="font-size:15px;color:#cbd5e1;font-weight:700;margin-top:3px">See Why an AI Agent Failed &mdash; and Prove the Fix Safely Before Shipping</div>
+      </div>
+      <span class="tag">agent-autopsy-two.vercel.app</span>
+    </div>
+
+    <!-- 4 Visual Flow Cards -->
+    <div class="grid">
+      <div class="stage" style="border-top-color:#a855f7">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d8b4fe" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <h3>1. Paste or Upload</h3>
+        <p>Drop JSON traces or plain terminal logs.</p>
+      </div>
+      <div class="stage" style="border-top-color:#f59e0b">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <h3>2. Causal Graph</h3>
+        <p>NetworkX traces backward to root cause.</p>
+      </div>
+      <div class="stage" style="border-top-color:#10b981">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <h3>3. Sandbox Replay</h3>
+        <p>Test fixes safely with 0 real side effects.</p>
+      </div>
+      <div class="stage" style="border-top-color:#38bdf8">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.3"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <h3>4. Regression Check</h3>
+        <p>Proves 10 scenarios pass before release.</p>
+      </div>
+    </div>
+
+    <!-- Visual Sandbox Replay + Graph Demo -->
+    <div class="visual-box">
+      <div>
+        <div style="font-family:Consolas;font-size:12px;color:#fbbf24;font-weight:800;margin-bottom:9px">HEARTBEAT TIMELINE &amp; ROOT-CAUSE GRAPH</div>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+          <span class="node" style="background:#047857;color:#fff">#1 Intake</span>
+          <span style="color:#94a3b8;font-weight:900">&rarr;</span>
+          <span class="node" style="background:#7c2d12;color:#fbbf24;border:1.5px solid #f59e0b">#2 Policy Override</span>
+          <span style="color:#94a3b8;font-weight:900">&rarr;</span>
+          <span class="node" style="background:#7f1d1d;color:#fecaca;border:1.5px solid #ef4444">#3 Execute FAIL</span>
+        </div>
+        <div style="margin-top:10px;font-size:13.5px;color:#cbd5e1;font-weight:600">
+          Catches silent failures even when every log says <code style="background:#311042;color:#fbbf24;padding:2px 6px;border-radius:4px">"status": "success"</code>.
+        </div>
+      </div>
+
+      <div style="background:#09090b;border:1.5px solid #334155;border-radius:8px;padding:12px;text-align:center">
+        <div style="font-family:Consolas;font-size:12px;color:#34d399;font-weight:800;margin-bottom:6px">SANDBOX REPLAY OUTCOME</div>
+        <div style="font-size:20px;font-weight:900">
+          <span style="color:#f87171">BASELINE: FAIL</span> &nbsp;&rarr;&nbsp; <span style="color:#34d399">REPLAY: PASS</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:6px;font-family:Consolas">
+          MOCK_TOOL_EXECUTION=true &bull; 10/10 Regression Safe
+        </div>
+      </div>
+    </div>
+
+    <!-- Who Uses This Strip -->
+    <div style="margin-top:14px;padding-top:12px;border-top:2px solid #334155;display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+      <div style="background:#131a2b;border:1.5px solid #a855f7;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#d8b4fe">AI Agent Builders</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">Catch silent bugs when logs say "status": "success".</div>
+      </div>
+      <div style="background:#131a2b;border:1.5px solid #10b981;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#34d399">Backend &amp; QA Devs</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">Test fixes in a safe Sandbox before shipping.</div>
+      </div>
+      <div style="background:#131a2b;border:1.5px solid #fbbf24;border-radius:8px;padding:8px 10px">
+        <div style="font-size:12.5px;font-weight:900;color:#fbbf24">Any Tech Stack</div>
+        <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px">Paste JSON, terminal logs, or custom rule packs.</div>
+      </div>
+      <div style="background:#311042;border:1.5px solid #fbbf24;border-radius:8px;padding:8px 10px;text-align:center">
+        <div style="font-size:12px;font-weight:900;color:#fbbf24">TRY LIVE NOW</div>
+        <div style="font-size:11px;color:#fff;font-family:Consolas;margin-top:3px">agent-autopsy-two.vercel.app</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

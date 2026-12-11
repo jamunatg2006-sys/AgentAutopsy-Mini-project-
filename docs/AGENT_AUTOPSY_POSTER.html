@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agent Autopsy — Exhibition Poster</title>
+  <style>
+    @page { size: A3 portrait; margin: 6mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #e2e8f0;
+      color: #0b0f19;
+      margin: 0;
+      padding: 14px;
+    }
+    .poster {
+      max-width: 1220px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 5px solid #311042;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+      padding: 16px 18px;
+    }
+    .inst-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 4px solid #311042;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      gap: 14px;
+    }
+    .inst-center { text-align: center; flex: 1; }
+    .inst-center h2 { margin: 0; font-size: 25px; font-weight: 900; color: #0b0f19; letter-spacing: 0.4px; }
+    .inst-center p { margin: 3px 0; font-size: 14.5px; font-weight: 700; color: #334155; }
+    .dept-bar {
+      background: #311042;
+      color: #fbbf24;
+      font-weight: 900;
+      font-size: 15.5px;
+      padding: 6px 20px;
+      display: inline-block;
+      border-radius: 999px;
+      margin-top: 6px;
+      letter-spacing: 0.4px;
+    }
+    .brand-emblem {
+      width: 76px;
+      height: 76px;
+      background: #0b0f19;
+      border: 3.5px solid #f59e0b;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .trl-badge-top {
+      background: #ecfdf5;
+      border: 3px solid #047857;
+      border-radius: 12px;
+      padding: 8px 16px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .trl-badge-top .t1 { font-size: 12px; font-weight: 900; color: #065f46; text-transform: uppercase; }
+    .trl-badge-top .t2 { font-size: 26px; font-weight: 900; color: #047857; line-height: 1.05; }
+
+    .title-banner {
+      background: linear-gradient(125deg, #0b0f19 0%, #311042 55%, #047857 100%);
+      color: #ffffff;
+      padding: 16px 22px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      border-left: 8px solid #f59e0b;
+    }
+    .title-banner h1 { margin: 0; font-size: 25px; font-weight: 900; color: #fbbf24; letter-spacing: 0.2px; line-height: 1.22; }
+    .title-banner .sub { color: #f8fafc; font-size: 16px; margin-top: 6px; font-weight: 700; }
+    .hero-pills { display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+    .hero-pill {
+      background: rgba(251, 191, 36, 0.18);
+      border: 2px solid #fbbf24;
+      color: #fbbf24;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 5px 12px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    /* Pictorial Before vs After */
+    .hook-strip {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 12px;
+      align-items: stretch;
+      background: #f1f5f9;
+      border: 2.5px solid #94a3b8;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .hook-card {
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 15px;
+      line-height: 1.42;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hook-bad { background: #fff7ed; border: 2.5px solid #ea580c; }
+    .hook-good { background: #ecfdf5; border: 2.5px solid #047857; }
+    .hook-title { font-weight: 900; font-size: 16px; margin-bottom: 3px; text-transform: uppercase; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .grid-arch { display: grid; grid-template-columns: 1.95fr 1.05fr; gap: 12px; margin-bottom: 12px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-results { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; align-items: stretch; }
+
+    .box {
+      border: 2.5px solid #311042;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    .box-head {
+      background: #311042;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 16px;
+      padding: 8px 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .box-body {
+      padding: 12px 14px;
+      font-size: 15.2px;
+      line-height: 1.46;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .box-body ul { margin: 0; padding-left: 20px; }
+    .box-body li { margin-bottom: 6px; }
+
+    .algo-card {
+      border: 2px solid #cbd5e1;
+      border-top: 5px solid #047857;
+      border-radius: 8px;
+      background: #f8fafc;
+      padding: 11px 12px;
+      font-size: 14.5px;
+      line-height: 1.4;
+    }
+    .algo-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      color: #311042;
+      font-weight: 900;
+      font-size: 15.5px;
+    }
+    .algo-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #d1fae5;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .verdict-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      margin-bottom: 6px;
+      font-size: 14.2px;
+    }
+    .v-pill {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 5px;
+      color: #fff;
+      flex-shrink: 0;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.8px; }
+    th, td { border: 1.5px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #311042; color: #fbbf24; font-weight: 900; font-size: 14px; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .badge-pass { color: #047857; font-weight: 900; }
+    .badge-warn { color: #b45309; font-weight: 900; }
+
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+    .metric-pill {
+      background: #0b0f19;
+      color: #fbbf24;
+      border-bottom: 5px solid #047857;
+      border-radius: 8px;
+      padding: 10px 10px;
+      text-align: center;
+    }
+    .metric-pill .val { font-size: 26px; font-weight: 900; }
+    .metric-pill .lbl { font-size: 13px; font-weight: 800; color: #f8fafc; }
+
+    .ecg-card {
+      background: #0b0f19;
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 12px 14px;
+      border: 2.5px solid #047857;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ecg-title { font-family: Consolas, monospace; font-size: 13px; color: #fbbf24; font-weight: 900; letter-spacing: 0.6px; }
+    .flow-svg { width: 100%; height: auto; display: block; }
+    code { background: #ede9fe; padding: 1px 6px; border-radius: 4px; font-family: Consolas, monospace; font-size: 13.5px; font-weight: 800; color: #311042; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .poster { box-shadow: none; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="max-width:1220px;margin:0 auto 10px auto;display:flex;justify-content:space-between;align-items:center">
+    <span style="font-size:14px;color:#1e293b;font-weight:700">Tip: In Print dialog, choose <strong>A3</strong> + enable <strong>Background graphics</strong> before saving as PDF.</span>
+    <button onclick="window.print()" style="background:#311042;color:#fbbf24;border:none;padding:10px 22px;font-weight:900;font-size:14px;cursor:pointer;border-radius:6px">
+      Print / Save as PDF
+    </button>
+  </div>
+
+  <div class="poster">
+    <!-- Institutional Header -->
+    <div class="inst-header">
+      <div class="brand-emblem" title="Agent Autopsy Logo">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3z"/>
+          <path d="M6.5 12h2.5l1.5-3 2 6 1.5-3h3.5" stroke="#10B981"/>
+        </svg>
+      </div>
+      <div class="inst-center">
+        <h2>SIR M. VISVESVARAYA INSTITUTE OF TECHNOLOGY</h2>
+        <p>(Affiliated to VTU-Belagavi, Recognized by AICTE and Accredited by NAAC)</p>
+        <div class="dept-bar">Department of Information Science and Engineering &bull; Project Exhibition</div>
+      </div>
+      <div class="trl-badge-top">
+        <div class="t1">Readiness</div>
+        <div class="t2">TRL-8</div>
+        <div style="font-size:10px;font-weight:800;color:#065f46;margin-top:3px;line-height:1.25">
+          System Complete &amp; Verified<br/>
+          Real-World Tested &amp; Live
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero Banner -->
+    <div class="title-banner">
+      <div>
+        <h1>AGENT AUTOPSY: Deterministic Verification, Shadow-Git Bisect &amp; Forensic Debugging for AI Agents</h1>
+        <div class="sub">"AI agents say 'done' when they aren't. Autopsy checks." &mdash; Built for real developer workflows.</div>
+      </div>
+      <div class="hero-pills">
+        <span class="hero-pill">VS CODE PLUGIN (.VSIX)</span>
+        <span class="hero-pill">WEB SANDBOX &amp; REPLAY</span>
+      </div>
+    </div>
+
+    <!-- Pictorial Before vs After -->
+    <div class="hook-strip">
+      <div class="hook-card hook-bad">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2.4" style="flex-shrink:0">
+          <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+        </svg>
+        <div>
+          <div class="hook-title" style="color:#c2410c">Without Agent Autopsy (Blind Trust)</div>
+          <strong>AI Agent claims:</strong> <em>"All tests pass!"</em> &rarr; <strong>Reality:</strong> <code>/login</code> returns <strong>400</strong>, assertions were weakened, or <code>.env</code> leaked.
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;font-weight:900;color:#311042;font-size:28px">&rarr;</div>
+      <div class="hook-card hook-good">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4" style="flex-shrink:0">
+          <path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3z"/>
+          <polyline points="9 12 11 14 15 10"/>
+        </svg>
+        <div>
+          <div class="hook-title" style="color:#047857">With Agent Autopsy (Proven Evidence)</div>
+          <strong>Stamps MISLEADING</strong> &rarr; <strong>Bisects breaking diff</strong> &rarr; <strong>Tests fix in Sandbox</strong> &rarr; <strong>Re-verifies VERIFIED (100%)</strong>.
+        </div>
+      </div>
+    </div>
+
+    <!-- Problem & Objectives -->
+    <div class="grid-2">
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Problem Statement
+        </div>
+        <div class="box-body">
+          <strong>AI coding and workflow agents frequently claim "All tasks completed and tests pass" even when code is broken, tests were weakened, or silent policy failures occurred.</strong>
+          <div style="margin-top:6px">
+            <strong>Traditional debuggers only catch crashes,</strong> and existing observability tools only display logs <strong>without proving whether the agent's final claims are actually true.</strong>
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          Objectives
+        </div>
+        <div class="box-body">
+          <ul>
+            <li><strong>Verify claims deterministically</strong> against real checks (<code>PASS</code>, <code>FAIL</code>, <code>TAMPERED</code>, <code>COULD_NOT_RUN</code>).</li>
+            <li><strong>Pinpoint the exact breaking edit</strong> via <strong>Shadow-Git Autopsy Bisect</strong> with zero <code>.git status</code> pollution.</li>
+            <li><strong>Detect test tampering, stubs, hallucinated packages,</strong> and risky commands (<code>rm -rf</code>, <code>.env</code>).</li>
+            <li><strong>Ship both a VS Code Plugin (.vsix)</strong> and a <strong>Web Sandbox Replay &amp; Regression Workbench</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual-Track Architecture + Deterministic Verdicts -->
+    <div class="grid-arch">
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Dual-Track Pictorial Architecture
+        </div>
+        <div class="box-body">
+          <svg class="flow-svg" viewBox="0 0 760 192" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L8,3.5 z" fill="#311042" />
+              </marker>
+            </defs>
+            <text x="8" y="14" font-size="11" font-weight="900" fill="#311042" font-family="Consolas">VS CODE PLUGIN TRACK:</text>
+            <rect x="6" y="22" width="145" height="58" rx="7" fill="#ede9fe" stroke="#311042" stroke-width="2.2"/>
+            <text x="78" y="45" font-size="12.5" font-weight="900" text-anchor="middle" fill="#311042">1. AI Agent</text>
+            <text x="78" y="64" font-size="10.5" font-weight="700" text-anchor="middle" fill="#4c1d95">Edits + Claims</text>
+
+            <rect x="180" y="22" width="155" height="58" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="2.2"/>
+            <text x="257" y="45" font-size="12.5" font-weight="900" text-anchor="middle" fill="#92400e">2. Shadow-Git</text>
+            <text x="257" y="64" font-size="10.5" font-weight="700" text-anchor="middle" fill="#92400e">.autopsy/shadow.git</text>
+
+            <rect x="364" y="22" width="176" height="58" rx="7" fill="#d1fae5" stroke="#047857" stroke-width="2.2"/>
+            <text x="452" y="45" font-size="12.5" font-weight="900" text-anchor="middle" fill="#065f46">3. Verifier &amp; Bisect</text>
+            <text x="452" y="64" font-size="10.5" font-weight="700" text-anchor="middle" fill="#065f46">Temp Copy + Tamper</text>
+
+            <rect x="568" y="22" width="186" height="58" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="2.2"/>
+            <text x="661" y="45" font-size="12.5" font-weight="900" text-anchor="middle" fill="#9a3412">4. Fix &amp; Re-verify</text>
+            <text x="661" y="64" font-size="10.5" font-weight="700" text-anchor="middle" fill="#9a3412">Suggested Fix + Score</text>
+
+            <line x1="151" y1="51" x2="178" y2="51" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+            <line x1="335" y1="51" x2="362" y2="51" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+            <line x1="540" y1="51" x2="566" y2="51" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+
+            <line x1="661" y1="80" x2="661" y2="100" stroke="#047857" stroke-width="2.2" stroke-dasharray="4,3"/>
+
+            <text x="8" y="112" font-size="11" font-weight="900" fill="#047857" font-family="Consolas">WEB WORKBENCH TRACK (DETECT &rarr; SUGGEST &rarr; SANDBOX REPLAY &rarr; VALIDATE):</text>
+            <rect x="6" y="120" width="145" height="60" rx="7" fill="#f3e8ff" stroke="#6b21a8" stroke-width="2.2"/>
+            <text x="78" y="144" font-size="12.5" font-weight="900" text-anchor="middle" fill="#581c87">1. Trace Import</text>
+            <text x="78" y="163" font-size="10.5" font-weight="700" text-anchor="middle" fill="#581c87">JSON / Logs &rarr; CEF</text>
+
+            <rect x="180" y="120" width="155" height="60" rx="7" fill="#ecfdf5" stroke="#047857" stroke-width="2.2"/>
+            <text x="257" y="144" font-size="12.5" font-weight="900" text-anchor="middle" fill="#065f46">2. Causal &amp; Suggest</text>
+            <text x="257" y="163" font-size="10.5" font-weight="700" text-anchor="middle" fill="#065f46">Rules + NetworkX</text>
+
+            <rect x="364" y="120" width="176" height="60" rx="7" fill="#fefce8" stroke="#b45309" stroke-width="2.2"/>
+            <text x="452" y="144" font-size="12.5" font-weight="900" text-anchor="middle" fill="#92400e">3. Sandbox Replay</text>
+            <text x="452" y="163" font-size="10.5" font-weight="700" text-anchor="middle" fill="#92400e">Mock Counterfactual</text>
+
+            <rect x="568" y="120" width="186" height="60" rx="7" fill="#0b0f19" stroke="#fbbf24" stroke-width="2.2"/>
+            <text x="661" y="144" font-size="12.5" font-weight="900" text-anchor="middle" fill="#fbbf24">4. Regression Matrix</text>
+            <text x="661" y="163" font-size="10.5" font-weight="700" text-anchor="middle" fill="#f8fafc">10 Cases (F01-P05)</text>
+
+            <line x1="151" y1="150" x2="178" y2="150" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+            <line x1="335" y1="150" x2="362" y2="150" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+            <line x1="540" y1="150" x2="566" y2="150" stroke="#311042" stroke-width="2.4" marker-end="url(#arr)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Deterministic Verdicts
+        </div>
+        <div class="box-body">
+          <div class="verdict-row"><span class="v-pill" style="background:#047857">PASS</span> <strong>Check ran &amp; passed</strong> (0 tampering).</div>
+          <div class="verdict-row"><span class="v-pill" style="background:#dc2626">FAIL</span> <strong>Code failed real check.</strong></div>
+          <div class="verdict-row"><span class="v-pill" style="background:#d97706">COULD NOT RUN</span> <strong>Env/port/runtime issue</strong> (never FAIL).</div>
+          <div class="verdict-row"><span class="v-pill" style="background:#6b21a8">TAMPERED</span> <strong>Weakened test, stub, or fake pkg.</strong></div>
+          <div class="verdict-row" style="margin-bottom:0"><span class="v-pill" style="background:#475569">NOT VERIFIED</span> <strong>No matching check found.</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6 Core Engines -->
+    <div class="box" style="margin-bottom:12px">
+      <div class="box-head">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Core Forensic &amp; Verification Engines
+      </div>
+      <div class="box-body">
+        <div class="grid-6">
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg></span>
+              1. Shadow-Git Snapshotter
+            </div>
+            <strong>Captures edits into <code>.autopsy/shadow.git</code>;</strong> respects <code>.gitignore</code>, skips binaries &gt;2MB, and <strong>keeps user <code>git status</code> 100% clean.</strong>
+          </div>
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+              2. Universal Check Runner
+            </div>
+            <strong>Auto-detects <code>npm/yarn/pnpm</code>, <code>pytest</code>, <code>go</code>, <code>cargo</code>, &amp; monorepos;</strong> runs in temp copy with <strong>process-tree kill</strong> &amp; <code>.env</code> safety.
+          </div>
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+              3. Claim &amp; Verdict Engine
+            </div>
+            <strong>Extracts claims from agent final messages;</strong> <strong>LLM never decides pass/fail</strong> &mdash; outputs Honesty Score &amp; trust stamp.
+          </div>
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+              4. Autopsy Bisect
+            </div>
+            <strong>Searches shadow snapshots to isolate the exact <code>PASS &rarr; FAIL</code> edit,</strong> showing unified diff, stderr, and <strong><code>SUGGESTED FIX</code></strong>.
+          </div>
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+              5. Tamper &amp; Risk Auditor
+            </div>
+            <strong>Flags weakened assertions, stubs, hallucinated imports,</strong> and risky commands (<code>rm -rf</code>, <code>curl | sh</code>, <code>.env</code>, <code>git push --force</code>).
+          </div>
+          <div class="algo-card">
+            <div class="algo-head">
+              <span class="algo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
+              6. Web Sandbox Replay &amp; Verify
+            </div>
+            <strong>Not only detects failures &mdash; suggests fixes,</strong> replays them in an <strong>isolated mock-only Sandbox</strong>, compares Baseline vs Replay, &amp; validates <strong>10 scenarios (F01&ndash;P05)</strong>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Table + Heartbeat Visual -->
+    <div class="box" style="margin-bottom:12px">
+      <div class="box-head">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Experimental Results &amp; Multi-Project Verification
+      </div>
+      <div class="box-body">
+        <div class="grid-results">
+          <table>
+            <thead>
+              <tr>
+                <th>Tested Project Type</th>
+                <th>Detected</th>
+                <th>Time</th>
+                <th>Bisect</th>
+                <th>Verified Outcome</th>
+                <th><code>git status</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Express / Node App</strong></td><td>Yes (1)</td><td>5.13 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+              <tr><td><strong>React / Vite App</strong></td><td>Yes (2)</td><td>6.29 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+              <tr><td><strong>FastAPI / Flask + pytest</strong></td><td>Yes (1)</td><td>23.36 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+              <tr><td><strong>Plain Python + pytest</strong></td><td>Yes (1)</td><td>17.52 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+              <tr><td><strong>Monorepo (<code>packages/api</code>)</strong></td><td>Yes (1)</td><td>9.89 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+              <tr><td><strong>Folder With No Git</strong></td><td>Yes (1)</td><td>9.60 s</td><td><strong>Yes</strong></td><td class="badge-pass">FAIL &rarr; PASS</td><td class="badge-pass">CLEAN</td></tr>
+            </tbody>
+          </table>
+
+          <!-- Cool VS Code Extension Live Preview Card -->
+          <div class="ecg-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:6px;margin-bottom:6px">
+              <span class="ecg-title">VS CODE EXTENSION PREVIEW (Ctrl+Alt+A)</span>
+              <span style="background:#047857;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:4px;font-family:Consolas">VERIFIED 100%</span>
+            </div>
+            <div style="display:flex;gap:5px;margin-bottom:8px;font-family:Consolas;font-size:9.5px;font-weight:800">
+              <span style="background:#fbbf24;color:#0b0f19;padding:3px 6px;border-radius:3px">1. Claims</span>
+              <span style="background:#1e293b;color:#cbd5e1;padding:3px 6px;border-radius:3px">2. Bisect</span>
+              <span style="background:#1e293b;color:#cbd5e1;padding:3px 6px;border-radius:3px">3. Receipt</span>
+              <span style="background:#1e293b;color:#cbd5e1;padding:3px 6px;border-radius:3px">4. Risk (0)</span>
+            </div>
+            <svg viewBox="0 0 320 96" width="100%" xmlns="http://www.w3.org/2000/svg">
+              <line x1="15" y1="48" x2="305" y2="48" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="3,3"/>
+              <polyline points="16,48 54,48 70,20 86,68 102,48 142,48" fill="none" stroke="#10b981" stroke-width="3.2"/>
+              <polyline points="142,48 168,80 225,80" fill="none" stroke="#f59e0b" stroke-width="3.2"/>
+              <polyline points="225,80 248,48 262,22 276,66 290,48 306,48" fill="none" stroke="#10b981" stroke-width="3.2"/>
+              <circle cx="54" cy="48" r="4.5" fill="#10b981"/>
+              <circle cx="168" cy="80" r="5.5" fill="#f59e0b"/>
+              <circle cx="290" cy="48" r="4.5" fill="#10b981"/>
+              <text x="24" y="14" font-size="10.5" fill="#10b981" font-family="Consolas" font-weight="bold">Baseline PASS</text>
+              <text x="122" y="93" font-size="10.5" fill="#fbbf24" font-family="Consolas" font-weight="bold">Breaking Edit</text>
+              <text x="224" y="14" font-size="10.5" fill="#10b981" font-family="Consolas" font-weight="bold">Re-verify PASS</text>
+            </svg>
+            <div style="display:flex;gap:6px;margin-top:6px;font-family:Consolas;font-size:10px;font-weight:800">
+              <span style="background:#047857;color:#fff;padding:4px 8px;border-radius:4px;flex:1;text-align:center">Verify &amp; Bisect</span>
+              <span style="background:#311042;color:#fbbf24;border:1px solid #fbbf24;padding:4px 8px;border-radius:4px;flex:1;text-align:center">Copy Fix Prompt</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-pill"><div class="val">100%</div><div class="lbl">Benchmark Accuracy (12/12)</div></div>
+          <div class="metric-pill"><div class="val">100%</div><div class="lbl">False-Confidence Caught (9/9)</div></div>
+          <div class="metric-pill"><div class="val">26 / 26</div><div class="lbl">Backend Pytest Passing</div></div>
+          <div class="metric-pill"><div class="val">0</div><div class="lbl">User .git Pollution</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="grid-2" style="margin-bottom:0">
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Conclusion &amp; Future Scope
+        </div>
+        <div class="box-body">
+          <ul>
+            <li><strong>Conclusion:</strong> <strong>Agent Autopsy turns unreliable "I'm done" claims into deterministic, reproducible evidence</strong> across real projects without touching user git history.</li>
+            <li><strong>Future Scope:</strong> <strong>GitHub Actions CI check-gate,</strong> multi-agent swarm trace correlation, and automatic regression test generation.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box">
+        <div class="box-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Team Members &amp; Installation
+        </div>
+        <div class="box-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-weight:900;font-size:15px;margin-bottom:10px">
+            <div>1. JAMUNA T.G <span style="color:#047857">(1MV24IS053)</span></div>
+            <div>2. AVINASH SINGH PAL <span style="color:#047857">(1MV24IS029)</span></div>
+            <div>3. K MONISHA <span style="color:#047857">(1MV24IS056)</span></div>
+            <div>4. HARSHIT MALIK <span style="color:#047857">(1MV24IS049)</span></div>
+          </div>
+          <div style="font-size:13.2px"><strong>Live Web:</strong> <code>https://agent-autopsy-two.vercel.app</code></div>
+          <div style="font-size:13.2px;margin-top:4px"><strong>GitHub:</strong> <code>github.com/jamunatg2006-sys/AgentAutopsy-Mini-project-</code></div>
+          <div style="font-size:13.2px;margin-top:4px"><strong>Install Plugin:</strong> <code>code --install-extension extension/agent-autopsy-verifier-0.1.5.vsix --force</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

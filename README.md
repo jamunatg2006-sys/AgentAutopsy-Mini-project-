@@ -19,13 +19,15 @@ npm install
 npm run dev
 ```
 
-### 3. VS Code Extension
+### 3. VS Code Extension (5-Second Install)
+**Live Web Workbench:** `https://agent-autopsy-two.vercel.app`
+
+Install the pre-packaged `.vsix` directly after cloning:
 ```bash
-cd extension
-npm install
-npm run compile
+code --install-extension extension/agent-autopsy-verifier-0.1.5.vsix --force
 ```
-Open `extension/` in VS Code, press `F5` (or open `Ctrl+Alt+A` -> **Agent Autopsy: Open** -> **Agent Autopsy: Load Demo Session**).
+Or in VS Code UI: **Extensions (`Ctrl+Shift+X`) -> `...` -> Install from VSIX... -> select `extension/agent-autopsy-verifier-0.1.5.vsix`**.
+Press **`Ctrl+Alt+A`** (or `Ctrl+Shift+P` -> **Agent Autopsy: Open**) in any project.
 
 ## Key Capabilities
 - **Claim vs Reality Verification**: Extracts concrete claims from agent final messages and verifies them deterministically against real check commands.
